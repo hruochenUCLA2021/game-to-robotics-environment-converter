@@ -1,59 +1,98 @@
-# Go2 in the Sponza arcade
+# Go2 through the Sponza arcades
 
-[Full 1080p walk](go2-sponza.mp4) · [Looping preview](go2-sponza.webp) · [1,075 motion samples](../evidence/sponza-go2.csv) · [Run metadata](../evidence/sponza-go2.json) · [All 20 trials](../evidence/sponza-runs.csv)
+[Download the full film](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4) · [Motion and camera data](../evidence/sponza-tour.npz) · [20 trial results](../evidence/sponza-tour-runs.csv) · [Earlier straight walk](straight-walk.md)
 
-The quadruped follows a 15.64 m straight line in MuJoCo 3.9.0. Godot 4.7 renders the recorded motion inside Sponza. Physics runs at 200 Hz, and an existing flat-ground reinforcement learning policy updates 12 joint targets at 50 Hz. An outer loop uses simulated heading and cross-track error. The cameras and contact shading are for presentation. The controller does not see these images.
+A Unitree Go2 crosses the sunlit courtyard, rounds the pillars into the north arcade, walks past both end walls and returns through the central aisle. The film follows one uninterrupted MuJoCo run from rest to a stop. The camera moves around the robot without cuts. All 4,836 frames play at normal speed, 50 frames per second.
 
-The scene lacked a usable native floor collider for this task. The converter recovered the selected floor and local barriers as 957 static shapes. It checked 8,151 positions in a 0.60 m wide strip around the nominal line. This check only covers that strip. The filmed robot's maximum lateral departure from the line was 0.68 m.
+![The measured Go2 route. The gold outward and dashed coral return paths overlap in the central aisle. Green and blue trace the two galleries.](../evidence/sponza-tour.png)
 
-## What happened on the two routes
+The map shows the simulated base position every 20 ms over the recovered ground and obstacles. The original scene spans about 23.3 × 14.3 m. The bounding rectangle of the recovered free floor is about 17.0 × 7.9 m, with pillars and walls inside it. Gold and dashed coral share the central aisle in opposite directions. The prescribed curve is 61.66 m long. The filmed base travelled **62.05 m** in the horizontal plane, including small steering corrections. The 96.72 s video includes the initial settling and the final stop.
 
-| Nominal lateral coordinate | v6 runs reaching 15.64 m within 60 s | Notes |
-|---|---:|---|
-| 0.58 m | 1/10 | Original off-centre line. Nine runs timed out near 13 m. A replay showed contact with a side obstacle. |
-| 0.00 m | 10/10 | Parallel centre line chosen after reviewing the first ten runs. The same collision geometry, checkpoint and seeds were reused. |
+## Follow the robot on the map
 
-The film shows centre-line seed 1701. The robot reached the goal at simulation time 21.48 s. The video includes samples at both endpoints, yielding 1,075 frames at 50 fps. The 5.4 s preview uses every second sample from frame 428 through 696 with a different tracking camera. This is a demonstration on a selected route. It does not measure general navigation ability.
+After cloning the repository, open [tour.html](tour.html) locally in a browser with H.264 support. Keep [go2-sponza-tour.mp4](go2-sponza-tour.mp4) in the same directory. The player works offline. Select a chapter to seek to the courtyard, either arcade, or the return leg. The route marker, distance and half-second moving average of ground speed follow the video clock. Telemetry is sampled from the recording at 10 Hz.
 
-## Reproduce the motion
+## What moves the robot?
 
-Start with the [converter setup](../README.md#convert-the-included-godot-scene) in the current checkout. The demo was added after the v0.1.0 tag. All commands below run from the repository root. Review the upstream terms and use trusted project copies.
+- **Scene.** The converter recovered a single ground level and local barriers as 957 static shapes from [Calinou’s Godot version of Crytek Sponza](https://github.com/Calinou/godot-sponza/tree/96dd6b85ef743d4309804858b1c241bdb4412565). The original artwork is visible in the film. The physics model covers the chosen floor. The upper galleries and decorative objects remain outside this evaluation.
+- **Route.** A hand-chosen curve runs through the three aisles. An outer steering loop uses the simulator’s base position and heading to correct errors and slow down for turns. It commands up to 0.78 m/s forward on the straights. The robot has no visual navigation input.
+- **Walking.** A pretrained reinforcement learning controller supplies joint targets at 50 Hz. The tour uses the [Go2 HIMLoco checkpoint distributed by rl_sar](https://github.com/fan-ziqi/rl_sar/tree/376d42c9b128f963ab08579762d5a216a976ce39/policy/go2/himloco). See the [HIMLoco project](https://junfenglong.com/HIMLoco/) for the underlying method. This community checkpoint uses six recent observations to estimate motion and a latent state. No policy was trained here.
+- **Dynamics.** MuJoCo 3.9.0 simulates the [Go2 model from MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/0b8773ab17a2472e819ac366cd9f73d4df352435/unitree_go2) at 200 Hz. The base and joints follow the simulated forces continuously. The controller receives no prerecorded joint sequence.
+- **Rendering.** Godot 4.7 reconstructs the 33 visual parts using recorded physics poses, a smooth camera rail, local fill lights and contact shading. Each 20 ms video frame uses equal exposures at the start of the interval and 5 ms later to soften fast leg motion. The camera is interpolated between samples. Robot poses come directly from the simulator.
 
-1. Obtain the [Sponza Godot project](https://github.com/Calinou/godot-sponza/tree/96dd6b85ef743d4309804858b1c241bdb4412565) at the linked revision. Set `SPONZA_PROJECT` to its absolute directory and `GODOT_BIN` to your Godot executable.
-2. Get the [robot and policies](../README.md#model-sources) and prepare the actor. The demo selects `flat_policy_v6.onnx`. The separate doorway test uses v5.
-3. Export the single-floor proxy, simulate the walk and generate transforms. Choose fresh output directories.
+### How well do the two floors line up?
+
+We [checked the actual path](../evidence/sponza-tour-check.json) at all four foot centres for each of 19,344 physics intervals, including the swing phase. All **77,376** vertical probes hit both the visual mesh and the MJCF. The visible stone surface sits about **5.46 mm above** its physics proxy. This measures a surface offset, independent of solver penetration. No height correction was applied to the rendered robot.
+
+A separate check cast 183,768 rays from the camera to the body origin, 33 part centres and four points around the torso. No ray hit the Sponza mesh more than 4.7 cm short of its target. This checks the sampled sight lines along the filmed route.
+
+## Why this controller?
+
+The [earlier 21.5 s film](straight-walk.md) used `flat_policy_v6.onnx` from [Embry-Riddle Aeronautical University’s Engineering Physics Propulsion Laboratory (EPPL)](https://github.com/eppl-erau-db/go2_rl_ws#policy-information). Its authors describe training in Isaac Lab. Both EPPL and rl_sar supply third-party policies for the Unitree robot. Neither film uses a factory walking controller.
+
+We reran **both controllers on the new curved route**, pairing ten initial position and heading offsets. The table shows medians across the same ten seeds, 1701–1710. The video uses HIMLoco seed 1701. The [per-run CSV](../evidence/sponza-tour-runs.csv) also records contacts outside the foot–floor pairs and the opposing-contact diagnostic. Both counts were zero across these runs.
+
+| Measure | EPPL v6 | HIMLoco |
+|---|---:|---:|
+| Completed the tour | 10/10 | 10/10 |
+| Peak lateral error | 18.55 cm | 5.84 cm |
+| Base height standard deviation | 4.53 mm | 2.85 mm |
+| Vertical speed RMS in world coordinates | 0.1123 m/s | 0.0376 m/s |
+| Joint acceleration RMS | 125.21 rad/s² | 54.98 rad/s² |
+| Roll standard deviation | 0.81° | 0.86° |
+| Pitch standard deviation | 0.95° | 1.06° |
+
+The filmed controller reduced vertical motion and tracked the turns more closely. Roll and pitch varied slightly more. These are results from one selected route and two controller configurations. The route, speed and contact parameters were chosen during development. The starts are perturbations of one scene.
+
+**Measurement details.** Peak error and path length include the entire 50 Hz record. Other motion statistics omit the first three seconds and the final 0.7 m of route progress. Joint acceleration uses first differences of the 12 recorded velocities at 20 ms intervals. A run must enter the last 8 cm of the curve and stay upright through a 1.4 s settling interval. Fall, heading and cross-track limits are in the [runner](../research/sponza_tour.py).
+
+Both configurations use the same model, steering law, 5 ms physics step and velocity-dependent torque cap of 23.5 N·m. Self-collision is disabled. The comparison uses a common 10 ms foot contact time constant and the first three foot impedance parameters `[0.1, 0.99, 0.011]`. These contact settings differ from the earlier straight walk. Neutral angles, observation scaling, initial height and PD gains follow the selected controller setup. HIMLoco uses gains 40 and 1 with 0.320 m initial base height. EPPL uses 25 and 0.5 with 0.348 m. The comparison therefore includes the controller adapters and their settings. All results are for simulation.
+
+## Replay the film
+
+Start in the current repository root with the [Python environment and Godot executable](../README.md#convert-the-included-godot-scene) configured. Use a trusted copy of the [pinned Godot project](https://github.com/Calinou/godot-sponza/tree/96dd6b85ef743d4309804858b1c241bdb4412565) and set `SPONZA_PROJECT` to its absolute path. Use Linux with a Vulkan display and install FFmpeg with libx264 and ffprobe. The project excludes the original scene, meshes and policy weights.
+
+To render the recorded motion, only the [robot model files](../README.md#model-sources) are needed alongside the map. The existing input script obtains the model and the two EPPL policies. Playback does not evaluate any weights.
 
 ```bash
 source scripts/env.sh
 bash scripts/get_deck_inputs.sh
-python -m research.prepare_policy
 scripts/godot.sh --path "$SPONZA_PROJECT" --import
+python -m research.tour_replay --out results/tour-rig
+python -m research.render_tour --project "$SPONZA_PROJECT" \
+  --rig results/tour-rig --out results/sponza-tour.mp4
+```
+
+For a short test, append `--width 640 --first 1700 --end 1720` and choose another output name. The [renderer](../research/render_tour.py) starts a Godot window and passes a bounded queue of raw frames to FFmpeg. The full render writes a high-quality master. The distribution copy uses additional H.264 compression. The 9.8 s [homepage excerpt](go2-sponza-tour.webp) takes every second frame from the same master, starting at frame 4,060 and ending at 4,548 inclusive. It plays once at 25 fps, then holds its last image. The full film has no cuts, resets, duplicated segments or speed changes.
+
+## Run the physics again
+
+Keep the setup above. Obtain [himloco.pt at revision 376d42c](https://github.com/fan-ziqi/rl_sar/blob/376d42c9b128f963ab08579762d5a216a976ce39/policy/go2/himloco/himloco.pt) and set `HIM_CHECKPOINT` to the file path. The runner checks SHA-256 `d9945f85a39944aaf241a67f7d2b25a15326a0222d0e503aeb05a7f188430509` before reading only its numeric tensors.
+
+```bash
+source scripts/env.sh
 python -m grec --project "$SPONZA_PROJECT" --scene res://scenes/sponza.scn \
   --mode single-floor --route -8.22 0 -0.02112101010974024 0 15.64 \
   --out results/sponza
-python -m research.sponza_replay --model results/sponza/model --out results/rig
+python -m research.sponza_tour --model results/sponza/model \
+  --him "$HIM_CHECKPOINT" --out results/tour-run
+python -m research.tour_replay --motion results/tour-run/motion.npz \
+  --out results/tour-rerun-rig
+python -m research.plot_tour --model results/sponza/model --out results/tour-route.png
+python -m research.check_tour --source results/sponza/source \
+  --model results/sponza/model --out results/tour-check.json
 ```
 
-The `review` status records that the floor was inferred. The replay script reports the task result and whether the entire CSV matches the recording. Floating-point results can vary by platform. To prepare the exact recorded motion without a new rollout, run `python -m research.sponza_replay --out results/rig` with the pinned robot files available.
+The plot and geometry check above use the published motion record. The export command preserves the original floor selection and the reference 15.64 m strip check. The [tour script](../research/sponza_tour.py) drives the longer curve on that same MJCF. The original strip check only covers the straight route. The converter flags the inferred floor for review. The runner compares the new log with the film after the rollout. It reports differences for the state and command trace and for every physics pose. Floating-point results can vary across machines. A rerun needs the same frame count to use the recorded camera.
 
-## Render the recorded walk
+To repeat the full controller comparison, run `python -m research.prepare_policy` for the EPPL setup, then add `--paired` to the `research.sponza_tour` command with a fresh output directory. Compare its `runs.csv` with [the reference table](../evidence/sponza-tour-runs.csv). This experiment is separate from the [doorway and deck benchmarks](../README.md#walk-the-doorway-with-go2).
 
-The [Godot renderer](../research/sponza_camera.gd) reconstructs 33 visual part transforms per frame, smooths the camera path and adds soft contact shading. It does not smooth the simulated motion. Use a graphical Godot session with Vulkan support. The following command writes full-resolution frames to a fresh directory. For a new rollout, use the frame count reported by the replay script.
+### Recording format
 
-```bash
-mkdir -p results/sponza-frames
-"$GODOT_BIN" --path "$SPONZA_PROJECT" --rendering-driver vulkan \
-  --resolution 1920x1080 --windowed --disable-vsync --audio-driver Dummy --fixed-fps 50 \
-  --script "$PWD/research/sponza_camera.gd" -- "$PWD/results/rig" \
-  "$PWD/results/sponza-frames" orbit 0 1075 1 png
-ffmpeg -framerate 50 -i results/sponza-frames/%05d.png -an \
-  -c:v libx264 -crf 19 -pix_fmt yuv420p -movflags +faststart results/sponza-go2.mp4
-```
+Open [sponza-tour.npz](../evidence/sponza-tour.npz) with `numpy.load(path, allow_pickle=False)`. The world is right-handed with Z up. Joint order follows [grec.go2.NAMES](../grec/go2.py). All lengths use metres and angles use radians except the camera field of view.
 
-The render parameters after the two directories are the camera mode, first frame, exclusive end frame, stride and image format. For the preview, use `hero 428 698 2 png` and encode at 25 fps. The distributed MP4 and WebP are compressed presentation copies. The input motion log and its hash are provided for comparison.
-
-## Sources
-
-- The arcade uses Crytek Sponza in [Hugo Locurcio and contributors' Godot project](https://github.com/Calinou/godot-sponza/tree/96dd6b85ef743d4309804858b1c241bdb4412565). The original game camera and interface were disabled for the replay.
-- The [Go2 model](https://github.com/google-deepmind/mujoco_menagerie/tree/0b8773ab17a2472e819ac366cd9f73d4df352435/unitree_go2) comes from MuJoCo Menagerie and is based on Unitree Robotics' description. The rendering uses adjusted shell, metal and rubber materials.
-- The [EPPL locomotion checkpoint](https://github.com/eppl-erau-db/go2_rl_ws/tree/146a64d9cec414ead91775fe2d43c722edc7c649/src/unitree_ros2_python/share/models) is used for simulation. This repository excludes the upstream scene, mesh files and weights.
+| Array | Shape | Columns in order |
+|---|---:|---|
+| `trace` | 4,836 × 44 | Time, base XYZ, quaternion WXYZ, progress, lateral error, heading error, three command values, 12 joint positions, three local linear velocities, three body angular velocities, 12 joint velocities |
+| `qpos` | 19,345 × 19 | Base XYZ, quaternion WXYZ and 12 joint angles at 200 Hz, including the last physics step |
+| `camera` | 4,836 × 7 | Eye XYZ, target XYZ and vertical field of view in degrees at 50 Hz |

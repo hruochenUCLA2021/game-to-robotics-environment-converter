@@ -34,7 +34,7 @@ def simulate(model, out, info):
     if not np.allclose(
         json.loads((model / "route.json").read_text()), info["route_xyz_yawDeg_length"]
     ):
-        raise ValueError("Choose the Sponza route in media/README.md")
+        raise ValueError("Choose the Sponza route in media/straight-walk.md")
     weights, _ = actor_layers(info["policy"])
     sim = MJRunner(robot_model(xml))
     sim.monitor = Monitor(sim)
@@ -66,10 +66,8 @@ def simulate(model, out, info):
     return generated
 
 
-def build(trace, folder):
-    m = robot_model()
-    d = mj.MjData(m)
-    ids = [m.joint(n).qposadr[0] for n in NAMES]
+def export_parts(m, folder):
+    """Build the visual shell shared by the straight walk and the three-aisle tour."""
     geoms = np.flatnonzero(m.geom_group == 2)
     scene = trimesh.Scene()
     names = []
@@ -102,6 +100,14 @@ def build(trace, folder):
         names.append(node)
         materials[node] = color
     scene.export(folder / "robot.glb", include_normals=True)
+    return geoms, names, materials
+
+
+def build(trace, folder):
+    m = robot_model()
+    d = mj.MjData(m)
+    ids = [m.joint(n).qposadr[0] for n in NAMES]
+    geoms, names, materials = export_parts(m, folder)
     coords = []
     for row in trace:
         d.qpos[:7] = row[1:8]

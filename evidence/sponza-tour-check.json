@@ -1,0 +1,18 @@
+{
+  "frames": 4836,
+  "physics_intervals": 19344,
+  "foot_xy_probes": 77376,
+  "origin_z_m": 0.24,
+  "missing_art": 0,
+  "missing_mjcf": 0,
+  "art_minus_mjcf_mm": {
+    "median": 5.4573,
+    "p95_absolute": 5.45777,
+    "max_absolute": 5.45778,
+    "over_30mm": 0
+  },
+  "view_rays": 183768,
+  "view_margin_m": 0.047,
+  "obstructed_view_rays": 0,
+  "frames_with_obstruction": 0
+}

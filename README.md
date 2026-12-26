@@ -2,11 +2,11 @@
 
 Turn a Godot 4 game level into a robot simulation in **MuJoCo** or **Isaac Sim**.
 
-[![A Unitree Go2 trots through the sunlit Sponza arcade in Godot, replaying a MuJoCo trajectory. Click for the full 1080p recording.](media/go2-sponza.webp)](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza.mp4)
+[![A Unitree Go2 turns through the sunlit Sponza courtyard. Select the preview to download the full walk.](media/go2-sponza-tour.webp)](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4)
 
-**Unitree Go2 in Sponza** · [Full walk · 1080p MP4, 21.5 s](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza.mp4) · [Reproduce the demo](media/README.md) · [Motion log](evidence/sponza-go2.csv)
+**One continuous walk through Sponza** · [Download 1080p MP4 · 96.72 s](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4) · [Route map](evidence/sponza-tour.png) · [Offline player](media/README.md#follow-the-robot-on-the-map) · [Reproduce](media/README.md#run-the-physics-again)
 
-MuJoCo simulated the 15.64 m walk on a reconstructed floor. Godot replayed the robot’s recorded base pose and 12 joint angles inside the original arcade. The preview shows a short section at normal speed.
+Go2 walks **62.05 m** through the courtyard and both side arcades, making three turns in a single take. MuJoCo simulates the contacts and a learned controller drives the legs. Godot renders the recorded motion in the original scene. The 9.8 s preview plays once.
 
 **Ruochen Hou** · [Cite v0.1.0](CITATION.cff) · [中文指南](CONVERTER.zh.md) · [Experiment data](evidence/trials.csv)
 
@@ -20,7 +20,7 @@ Export **MJCF** and **OpenUSD Physics** from one scene snapshot. Trace colliders
 
 ## Convert the included Godot scene
 
-The reference system uses Linux x86-64, Python 3.12 and Godot 4.7 stable. Run the commands from this repository's root. The tagged files can be verified with `sha256sum -c SHA256SUMS` before making changes. Set `GODOT_BIN` to your executable. The doorway fixture is included. No third-party maps or policy weights are needed for conversion.
+The reference system uses Linux x86-64, Python 3.12 and Godot 4.7 stable. Run the commands from this repository's root. The checked-out files can be verified with `sha256sum -c SHA256SUMS` before making changes. Set `GODOT_BIN` to your executable. The doorway fixture is included. No third-party maps or policy weights are needed for conversion.
 
 ```bash
 python3.12 -m venv .venv
@@ -115,7 +115,9 @@ The full version of this experiment started in an adapted [Brackeys Godot level]
 The CPU-only deck study needs NumPy, SciPy, MuJoCo, ONNX and ONNX Runtime from the pinned requirements. It does not use Godot or Isaac Sim. Place the following upstream files under `references/repos` after reviewing their terms. No Git submodules or ROS installation are needed.
 
 - [MuJoCo Menagerie, Unitree Go2](https://github.com/google-deepmind/mujoco_menagerie/tree/0b8773ab17a2472e819ac366cd9f73d4df352435/unitree_go2) at `mujoco_menagerie/unitree_go2/`, including `go2.xml` and `assets/`.
-- [EPPL Go2 actors](https://github.com/eppl-erau-db/go2_rl_ws/tree/146a64d9cec414ead91775fe2d43c722edc7c649/src/unitree_ros2_python/share/models) at `go2_rl_ws/src/unitree_ros2_python/share/models/`, including `flat_policy_v5.onnx` and `flat_policy_v6.onnx`.
+- [Go2 policies from Embry-Riddle’s Engineering Physics Propulsion Laboratory (EPPL)](https://github.com/eppl-erau-db/go2_rl_ws/tree/146a64d9cec414ead91775fe2d43c722edc7c649/src/unitree_ros2_python/share/models) at `go2_rl_ws/src/unitree_ros2_python/share/models/`, including `flat_policy_v5.onnx` and `flat_policy_v6.onnx`.
+
+The [Sponza tour](media/README.md) uses a separate [HIMLoco checkpoint from rl_sar](https://github.com/fan-ziqi/rl_sar/tree/376d42c9b128f963ab08579762d5a216a976ce39/policy/go2/himloco). Both projects provide third-party controllers for Go2.
 
 The benchmark checks the XML and both ONNX files against their SHA-256 digests and compares each NumPy actor with 128 ONNX Runtime evaluations.
 

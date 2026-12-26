@@ -2,11 +2,13 @@
 
 将已有的 Godot 4 游戏关卡导出为 MJCF 和 USD，让机器人在 MuJoCo 或 Isaac Sim 中行走。
 
-[![Unitree Go2 穿过 Sponza 拱廊，点击查看完整视频](media/go2-sponza.webp)](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza.mp4)
+[![Go2 穿过 Sponza 中庭，点击下载完整视频](media/go2-sponza-tour.webp)](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4)
 
-**Go2 穿过 Sponza 拱廊** · [1080p 完整视频，21.5 秒](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza.mp4) · [复现步骤](media/README.md) · [逐帧记录](evidence/sponza-go2.csv)
+**Go2 连续穿越 Sponza** · [下载 1080p 完整视频，96.72 秒](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4) · [实测路线](evidence/sponza-tour.png) · [复现方法](media/README.md) · [对照数据](evidence/sponza-tour-runs.csv)
 
-MuJoCo 在恢复的单层地面和局部障碍上仿真 15.64 米的路线。Godot 在原场景中按记录回放机身姿态和 12 个关节角。首页是原速节选。此演示使用 v6 平地策略与走廊中线，下面的门洞实验使用 v5。
+Go2 从中庭走进两侧拱廊，经过三次转弯，全程 **62.05 米**。MuJoCo 在转换后的单层场景里计算接触，Godot 在原场景中回放机身姿态和 12 个关节角。全片一次走完，首页 9.8 秒预览播放一次后停在末帧。把仓库下载到本地后，打开 [media/tour.html](media/tour.html) 即可同步查看位置、朝向和速度，或点章节跳转。
+
+这次使用 [rl_sar 提供的 HIMLoco 强化学习策略](https://github.com/fan-ziqi/rl_sar/tree/376d42c9b128f963ab08579762d5a216a976ce39/policy/go2/himloco)。路线预先选定，转向由仿真位姿反馈控制。早期的[直线短片](media/straight-walk.md)与下方门洞实验分别使用安柏瑞德航空大学[工程物理与推进实验室（EPPL）](https://github.com/eppl-erau-db/go2_rl_ws)的 v6 和 v5 平地策略。这些第三方策略都独立于宇树的原厂控制器。
 
 [v0.1.0](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/tree/v0.1.0) 包含转换器、标尺工程、数值测试、启动脚本与地板实验摘要，不附带第三方地图、Godot 可执行文件、Isaac Sim、机器人资产、策略权重或原关卡完整轨迹。使用 Linux x86-64、Python 3.12 与 Godot 4.7 stable 验证过随包的标尺。建议使用隔离的 Python 环境。被导入的工程可能执行插件和脚本，请只处理可信副本。
 
