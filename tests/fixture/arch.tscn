@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[node name="BooleanFixture" type="Node3D"]
+
+[node name="Wall" type="CSGBox3D" parent="."]
+position = Vector3(0, 1.25, 0)
+size = Vector3(0.2, 2.5, 4)
+use_collision = true
+
+[node name="Opening" type="CSGBox3D" parent="Wall"]
+operation = 2
+position = Vector3(0, -0.3, 0)
+size = Vector3(0.6, 2.1, 1.0)

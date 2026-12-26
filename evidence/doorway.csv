@@ -1,0 +1,21 @@
+backend,seed,status,elapsed_s,along_m,max_cross_m,min_base_m
+MuJoCo,1701,reached,6.12,3.8001,0.0316,0.298
+MuJoCo,1702,reached,6.16,3.8052,0.0545,0.299
+MuJoCo,1703,reached,6.2,3.8096,0.1071,0.2983
+MuJoCo,1704,reached,6.16,3.808,0.0362,0.2966
+MuJoCo,1705,reached,6.16,3.8007,0.0332,0.2962
+MuJoCo,1706,reached,6.08,3.8129,0.1194,0.2961
+MuJoCo,1707,reached,6.18,3.8013,0.0978,0.298
+MuJoCo,1708,reached,6.14,3.8074,0.0327,0.2968
+MuJoCo,1709,reached,6.06,3.8055,0.1024,0.298
+MuJoCo,1710,reached,6.2,3.8086,0.0484,0.2984
+Isaac Sim 5.1 / PhysX CPU,1701,reached,5.24,3.8059,0.0235,0.3121
+Isaac Sim 5.1 / PhysX CPU,1702,reached,5.24,3.8057,0.0546,0.3122
+Isaac Sim 5.1 / PhysX CPU,1703,reached,5.18,3.8157,0.1002,0.3136
+Isaac Sim 5.1 / PhysX CPU,1704,reached,5.26,3.8154,0.0369,0.3135
+Isaac Sim 5.1 / PhysX CPU,1705,reached,5.26,3.8033,0.0371,0.3135
+Isaac Sim 5.1 / PhysX CPU,1706,reached,5.22,3.8092,0.1194,0.3127
+Isaac Sim 5.1 / PhysX CPU,1707,reached,5.16,3.8009,0.0902,0.3136
+Isaac Sim 5.1 / PhysX CPU,1708,reached,5.24,3.8016,0.0287,0.3132
+Isaac Sim 5.1 / PhysX CPU,1709,reached,5.24,3.814,0.1024,0.3118
+Isaac Sim 5.1 / PhysX CPU,1710,reached,5.24,3.8137,0.0325,0.3127

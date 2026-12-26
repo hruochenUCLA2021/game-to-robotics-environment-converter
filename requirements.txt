@@ -1,0 +1,17 @@
+# Offline conversion and measurement, tested on Python 3.12 x86-64 Linux.
+numpy==1.26.4
+scipy==1.14.1
+trimesh==4.6.11
+networkx==3.4.2
+shapely==2.1.1
+mujoco==3.9.0
+usd-core==25.5.1
+embreex==4.4.0.post1
+rtree==1.4.1
+coacd==1.0.14
+opencv-python==4.11.0.86
+Pillow==12.2.0
+onnx==1.17.0
+onnxruntime==1.24.4
+matplotlib==3.10.0
+pytest==8.4.1

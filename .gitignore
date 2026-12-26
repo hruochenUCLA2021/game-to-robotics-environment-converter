@@ -1,0 +1,14 @@
+.tools/
+.work/
+__pycache__/
+*.pyc
+.pytest_cache/
+logs/
+references/
+results/
+.ruff_cache/
+.venv/
+.godot/
+example/
+*.import
+*.uid

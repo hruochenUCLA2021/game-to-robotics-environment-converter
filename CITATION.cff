@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "Please cite the software version used in your experiments."
+title: "Game-to-Robotics Environment Converter"
+type: software
+authors:
+  - family-names: "Hou"
+    given-names: "Ruochen"
+version: "0.1.0"
+date-released: "2026-12-26"
+repository-code: "https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter"
+url: "https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/tree/v0.1.0"
+abstract: >-
+  Convert static Godot 4 scenes to MuJoCo MJCF and OpenUSD Physics, audit
+  collision geometry, and test exported routes with a simulated Unitree Go2.
+  This version includes a doorway fixture and paired trials of two flat-ground
+  locomotion policies on differently partitioned surfaces.
+keywords:
+  - Godot
+  - MuJoCo
+  - OpenUSD
+  - Isaac Sim
+  - robot locomotion
+  - collision detection
