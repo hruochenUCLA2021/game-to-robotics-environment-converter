@@ -1,0 +1,27 @@
+{
+  "source": "Calinou/godot-sponza",
+  "scene_revision": "96dd6b85ef743d4309804858b1c241bdb4412565",
+  "route_xyz_yawDeg_length": [
+    -8.22,
+    0.0,
+    -0.02112101010974024,
+    0.0,
+    15.64
+  ],
+  "physics": "MuJoCo 3.9.0",
+  "collision_scope": "Recovered single-floor proxy, selected straight route",
+  "seed": 1701,
+  "policy": "flat_policy_v6",
+  "onnx_sha256": "c5eb52f4b4179e9ab6ab6edb0d69c9a93a8408c059e8a6c1bd70d9cc8dcf6f22",
+  "onnx_max_abs_error": 2.1457672119140625e-06,
+  "physics_hz": 200,
+  "control_hz": 50,
+  "outcome": "reached",
+  "t_s": 21.48,
+  "along_m": 15.646709787059631,
+  "max_abs_cross_m": 0.6796900949329127,
+  "opposed_steps": 0,
+  "samples": 1075,
+  "mjcf_sha256": "6ea226920e1c01083506c6dd543434dc1477c671e7d0f552cb3bdc2d91736ff0",
+  "trajectory_sha256": "c7cc416d7174743b166cda9713eff78e1060b66fd2f67f9cbc4e5d32b9ffcdd0"
+}

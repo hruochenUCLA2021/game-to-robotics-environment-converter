@@ -1,12 +1,22 @@
 # Game-to-Robotics Environment Converter
 
-**Ruochen Hou** · v0.1.0 · [中文指南](CONVERTER.zh.md) · [Cite this version](CITATION.cff) · [Experiment data](evidence/trials.csv)
+Turn a Godot 4 game level into a robot simulation in **MuJoCo** or **Isaac Sim**.
 
-Turn a static Godot 4 level into **MuJoCo MJCF** and **OpenUSD Physics** from one scene snapshot. Trace exported colliders back to source nodes, check a proposed route, and walk a simulated Unitree Go2 through it in MuJoCo or Isaac Sim.
+[![A Unitree Go2 trots through the sunlit Sponza arcade in Godot, replaying a MuJoCo trajectory. Click for the full 1080p recording.](media/go2-sponza.webp)](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza.mp4)
 
-This research prototype includes two reproducible experiments. The [doorway](#walk-the-doorway-with-go2) tests the full conversion path. The [flat deck](#how-collision-partitions-affect-walking) isolates one way a robot can slow down even when the visible surface and collision heights match.
+**Unitree Go2 in Sponza** · [Full walk · 1080p MP4, 21.5 s](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza.mp4) · [Reproduce the demo](media/README.md) · [Motion log](evidence/sponza-go2.csv)
 
-![Go2 arrival times on four partitions of a flat deck. Nine v5 runs missed the original cutoff on 1,536 boxes. Under v6 all ten arrived on time.](evidence/trials.png)
+MuJoCo simulated the 15.64 m walk on a reconstructed floor. Godot replayed the robot’s recorded base pose and 12 joint angles inside the original arcade. The preview shows a short section at normal speed.
+
+**Ruochen Hou** · [Cite v0.1.0](CITATION.cff) · [中文指南](CONVERTER.zh.md) · [Experiment data](evidence/trials.csv)
+
+## What the converter does
+
+Export **MJCF** and **OpenUSD Physics** from one scene snapshot. Trace colliders back to source nodes, check a proposed route, then run a robot policy on the exported model.
+
+- [Convert a Godot scene](#convert-the-included-godot-scene) using the included fixture or a trusted project.
+- [Walk a Go2 through a doorway](#walk-the-doorway-with-go2) with the same controller in both simulators.
+- [Compare 80 flat-deck trials](#how-collision-partitions-affect-walking) to see how internal collision boundaries can change locomotion.
 
 ## Convert the included Godot scene
 
@@ -80,6 +90,8 @@ The two runs use the same 3.8 m path, v5 checkpoint, heading correction and ten 
 [Doorway measurements](evidence/doorway.csv) include elapsed time, forward distance, maximum lateral deviation and minimum base height. Matching arrival counts can coexist with different timing and contacts. The controller uses simulator pose feedback to stay on the line. These runs test one route under specific actuator assumptions.
 
 ## How collision partitions affect walking
+
+![Go2 arrival times on four partitions of a flat deck. Nine v5 runs missed the original cutoff on 1,536 boxes. Under v6 all ten arrived on time.](evidence/trials.png)
 
 A simulated Unitree Go2 followed a 9.1 m straight route across a 12 m × 8 m flat deck. The surface was a single box or a partition of the same volume into adjoining boxes. For each partition and policy we replayed the same ten initial lateral and yaw perturbations. Each cell counts runs out of ten in MuJoCo 3.9.0. The first cutoff is the last sampled decision at 25.72 s in the original nominal 25.75 s protocol. The 60 s cutoff and the v6 checkpoint were added after observing the v5 results.
 

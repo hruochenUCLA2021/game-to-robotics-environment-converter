@@ -1,6 +1,14 @@
 # Game-to-Robotics Environment Converter · 静态场景版
 
-v0.1.0 包含转换器、标尺工程、数值测试、启动脚本与地板实验摘要，不附带第三方地图、Godot 可执行文件、Isaac Sim、机器人资产、策略权重或原关卡完整轨迹。使用 Linux x86-64、Python 3.12 与 Godot 4.7 stable 验证过随包的标尺。建议使用隔离的 Python 环境。被导入的工程可能执行插件和脚本，请只处理可信副本。
+将已有的 Godot 4 游戏关卡导出为 MJCF 和 USD，让机器人在 MuJoCo 或 Isaac Sim 中行走。
+
+[![Unitree Go2 穿过 Sponza 拱廊，点击查看完整视频](media/go2-sponza.webp)](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza.mp4)
+
+**Go2 穿过 Sponza 拱廊** · [1080p 完整视频，21.5 秒](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza.mp4) · [复现步骤](media/README.md) · [逐帧记录](evidence/sponza-go2.csv)
+
+MuJoCo 在恢复的单层地面和局部障碍上仿真 15.64 米的路线。Godot 在原场景中按记录回放机身姿态和 12 个关节角。首页是原速节选。此演示使用 v6 平地策略与走廊中线，下面的门洞实验使用 v5。
+
+[v0.1.0](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/tree/v0.1.0) 包含转换器、标尺工程、数值测试、启动脚本与地板实验摘要，不附带第三方地图、Godot 可执行文件、Isaac Sim、机器人资产、策略权重或原关卡完整轨迹。使用 Linux x86-64、Python 3.12 与 Godot 4.7 stable 验证过随包的标尺。建议使用隔离的 Python 环境。被导入的工程可能执行插件和脚本，请只处理可信副本。
 
 ## 验证自制标尺
 
