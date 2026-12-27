@@ -2,11 +2,16 @@
 
 将已有的 Godot 4 游戏关卡导出为 MJCF 和 USD，让机器人在 MuJoCo 或 Isaac Sim 中行走。
 
-[![Go2 穿过 Sponza 中庭，点击下载完整视频](media/go2-sponza-tour.webp)](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4)
+**Go2 穿越 Sponza · 全程 1 分 36.72 秒**　[下载 1080p MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4) · [实测路线](evidence/sponza-tour.png) · [离线播放器](media/README.md#follow-the-robot-on-the-map)
 
-**Go2 连续穿越 Sponza** · [下载 1080p 完整视频，96.72 秒](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4) · [实测路线](evidence/sponza-tour.png) · [复现方法](media/README.md) · [对照数据](evidence/sponza-tour-runs.csv)
+<picture>
+  <source type="image/avif" srcset="media/go2-sponza-full.avif">
+  <img src="media/go2-sponza-full.webp" width="896" alt="Go2 从 Sponza 中庭出发，穿过两侧拱廊，再回到中庭。全程一个连续镜头。">
+</picture>
 
-Go2 从中庭走进两侧拱廊，经过三次转弯，全程 **62.05 米**。MuJoCo 在转换后的单层场景里计算接触，Godot 在原场景中回放机身姿态和 12 个关节角。全片一次走完，首页 9.8 秒预览播放一次后停在末帧。把仓库下载到本地后，打开 [media/tour.html](media/tour.html) 即可同步查看位置、朝向和速度，或点章节跳转。
+这里从起步到停下完整播放一次。刷新页面可以重看，下载 MP4 后可以暂停和拖动进度条。
+
+Go2 从中庭走进两侧拱廊，经过三次转弯，全程 **62.05 米**。MuJoCo 在转换后的单层场景里计算接触，Godot 在原场景中回放机身姿态和 12 个关节角。下载仓库后，打开 [media/tour.html](media/tour.html) 可同步查看位置、朝向和速度，也可以按章节跳转。[复现方法](media/README.md#run-the-physics-again) · [对照数据](evidence/sponza-tour-runs.csv)
 
 这次使用 [rl_sar 提供的 HIMLoco 强化学习策略](https://github.com/fan-ziqi/rl_sar/tree/376d42c9b128f963ab08579762d5a216a976ce39/policy/go2/himloco)。路线预先选定，转向由仿真位姿反馈控制。早期的[直线短片](media/straight-walk.md)与下方门洞实验分别使用安柏瑞德航空大学[工程物理与推进实验室（EPPL）](https://github.com/eppl-erau-db/go2_rl_ws)的 v6 和 v5 平地策略。这些第三方策略都独立于宇树的原厂控制器。
 

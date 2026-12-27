@@ -2,7 +2,9 @@
 
 [Download the full film](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4) · [Motion and camera data](../evidence/sponza-tour.npz) · [20 trial results](../evidence/sponza-tour-runs.csv) · [Earlier straight walk](straight-walk.md)
 
-A Unitree Go2 crosses the sunlit courtyard, rounds the pillars into the north arcade, walks past both end walls and returns through the central aisle. The film follows one uninterrupted MuJoCo run from rest to a stop. The camera moves around the robot without cuts. All 4,836 frames play at normal speed, 50 frames per second.
+A Unitree Go2 crosses the sunlit courtyard, rounds the pillars into the north arcade, walks past both end walls and returns through the central aisle. The film follows one uninterrupted MuJoCo run from rest to a stop. The camera moves around the robot without cuts. The 1080p MP4 contains 4,836 frames at 50 fps.
+
+Both repository guides play the full **96.72 s** shot inline at 25 fps. The [AVIF](go2-sponza-full.avif) and [WebP fallback](go2-sponza-full.webp) each have 2,418 frames. They use the same clock as the MP4 and stop at the end. To pause, seek or watch at 50 fps, use the MP4 or the offline player below.
 
 ![The measured Go2 route. The gold outward and dashed coral return paths overlap in the central aisle. Green and blue trace the two galleries.](../evidence/sponza-tour.png)
 
@@ -63,7 +65,7 @@ python -m research.render_tour --project "$SPONZA_PROJECT" \
   --rig results/tour-rig --out results/sponza-tour.mp4
 ```
 
-For a short test, append `--width 640 --first 1700 --end 1720` and choose another output name. The [renderer](../research/render_tour.py) starts a Godot window and passes a bounded queue of raw frames to FFmpeg. The full render writes a high-quality master. The distribution copy uses additional H.264 compression. The 9.8 s [homepage excerpt](go2-sponza-tour.webp) takes every second frame from the same master, starting at frame 4,060 and ending at 4,548 inclusive. It plays once at 25 fps, then holds its last image. The full film has no cuts, resets, duplicated segments or speed changes.
+For a short test, append `--width 640 --first 1700 --end 1720` and choose another output name. The [renderer](../research/render_tour.py) starts a Godot window and passes a bounded queue of raw frames to FFmpeg. The full render writes a high-quality master. The distribution copy uses additional H.264 compression. The inline versions use every other master frame from 0 through 4,834. Each frame lasts 40 ms. The first frame shows the starting pose, and the final one covers the interval through 96.72 s. The shot has no cuts, resets or speed changes. The [earlier 9.8 s excerpt](go2-sponza-tour.webp) remains available separately.
 
 ## Run the physics again
 

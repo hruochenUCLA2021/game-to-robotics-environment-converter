@@ -4,7 +4,9 @@ import csv
 
 import numpy as np
 import pytest
+from PIL import Image
 
+from grec.go2 import ROOT
 from grec.trials import basis
 from research.sponza_tour import RECORDING, Course, Steering, metrics, read_him
 from research.tour_replay import validate
@@ -74,3 +76,23 @@ def test_him_checkpoint_identity_checked_before_reading(tmp_path):
     path.write_bytes(b"not a policy")
     with pytest.raises(ValueError, match="checkpoint"):
         read_him(path)
+
+
+def test_readmes_show_the_full_tour():
+    """The first image in each guide must cover the whole recorded walk."""
+    primary = "media/go2-sponza-full.avif"
+    fallback = "media/go2-sponza-full.webp"
+    for guide in ("README.md", "CONVERTER.zh.md"):
+        intro = (ROOT / guide).read_text(encoding="utf-8").split("\n## ", 1)[0]
+        assert f'srcset="{primary}"' in intro
+        assert f'src="{fallback}"' in intro
+        assert "go2-sponza-tour.mp4" in intro
+    with np.load(RECORDING, allow_pickle=False) as recording:
+        count = len(recording["trace"])
+    for path in (primary, fallback):
+        with Image.open(ROOT / path) as frames:
+            assert frames.n_frames * 2 == count
+            frames.load()
+            assert frames.info["duration"] == 40
+            if frames.format == "WEBP":
+                assert frames.info["loop"] == 1

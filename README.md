@@ -2,11 +2,16 @@
 
 Turn a Godot 4 game level into a robot simulation in **MuJoCo** or **Isaac Sim**.
 
-[![A Unitree Go2 turns through the sunlit Sponza courtyard. Select the preview to download the full walk.](media/go2-sponza-tour.webp)](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4)
+**Go2 in Sponza · Full walk · 1:36.72** &nbsp; [Download 1080p MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4) · [Route map](evidence/sponza-tour.png) · [Offline player](media/README.md#follow-the-robot-on-the-map)
 
-**One continuous walk through Sponza** · [Download 1080p MP4 · 96.72 s](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4) · [Route map](evidence/sponza-tour.png) · [Offline player](media/README.md#follow-the-robot-on-the-map) · [Reproduce](media/README.md#run-the-physics-again)
+<picture>
+  <source type="image/avif" srcset="media/go2-sponza-full.avif">
+  <img src="media/go2-sponza-full.webp" width="896" alt="A Unitree Go2 walks through the Sponza courtyard, follows both side arcades and returns to the courtyard in one take.">
+</picture>
 
-Go2 walks **62.05 m** through the courtyard and both side arcades, making three turns in a single take. MuJoCo simulates the contacts and a learned controller drives the legs. Godot renders the recorded motion in the original scene. The 9.8 s preview plays once.
+The full 96.72 s walk plays once here. Reload to replay, or use the MP4 to pause and seek.
+
+Go2 travels **62.05 m** in one continuous take. MuJoCo simulates the contacts and a learned controller drives the legs. Godot renders the recorded motion in the original scene. [Reproduce this walk](media/README.md#run-the-physics-again).
 
 **Ruochen Hou** · [Cite v0.1.0](CITATION.cff) · [中文指南](CONVERTER.zh.md) · [Experiment data](evidence/trials.csv)
 
