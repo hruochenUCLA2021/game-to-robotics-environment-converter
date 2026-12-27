@@ -2,10 +2,12 @@
 
 import argparse
 from collections import Counter, defaultdict
-from .scene import Snapshot
-from .convert import convert, proxies, export
+
 import numpy as np
 from scipy.spatial.transform import Rotation
+
+from .convert import DEFAULT_MODE, approximation_counts, convert, export, proxies
+from .scene import Snapshot
 
 
 def same(a, b):
@@ -122,8 +124,25 @@ def proposed(snapshot):
                     after=[g["id"] for g in replacement],
                 )
             )
+    replacements = {
+        key: edit["after"] for edit in edits for key in edit.get("before", [])
+    }
+    for row in info["collision_decisions"]:
+        ids = row.get("ids", [])
+        if ids and all(key in replacements for key in ids):
+            row.update(
+                status="replaced",
+                previous_ids=ids,
+                ids=list(
+                    dict.fromkeys(value for key in ids for value in replacements[key])
+                ),
+            )
+    info["mesh_warnings"] = [
+        w for w in info["mesh_warnings"] if w["id"] not in replacements
+    ]
     info.update(
         mode="primitive_repair",
+        approximations=approximation_counts(out, DEFAULT_MODE),
         changes=edits,
         exported_shapes=len(out),
         exported_nodes=len({g["path"] for g in out}),

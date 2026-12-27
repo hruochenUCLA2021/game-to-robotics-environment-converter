@@ -36,7 +36,7 @@ def simulate(model, out, info):
     ):
         raise ValueError("Choose the Sponza route in media/straight-walk.md")
     weights, _ = actor_layers(info["policy"])
-    sim = MJRunner(robot_model(xml))
+    sim = MJRunner(robot_model(xml), policy_name="eppl-v6")
     sim.monitor = Monitor(sim)
     # The v0.1.0 runner reads the route via the 'deck' key. Restore it after this trial.
     old = ROUTES.get("deck")

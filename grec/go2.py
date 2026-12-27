@@ -15,8 +15,12 @@ DECIMATION = 4
 
 
 class Policy:
-    def __init__(self):
-        with np.load(ROOT / "results/go2/flat_v5.npz", allow_pickle=False) as weights:
+    """Legacy EPPL actor. The historical deck experiment uses v5 explicitly."""
+
+    def __init__(self, path):
+        self.gains = (25.0, 0.5)
+        self.q = Q0.copy()
+        with np.load(path, allow_pickle=False) as weights:
             self.layers = [
                 (weights[f"actor.{i}.weight"], weights[f"actor.{i}.bias"])
                 for i in range(0, 8, 2)
@@ -37,8 +41,8 @@ class Policy:
         return Q0 + 0.25 * self.last
 
 
-def torque(target, q, dq):
-    nominal = 25 * (target - q) - 0.5 * dq
+def torque(target, q, dq, kp=25.0, kd=0.5):
+    nominal = kp * (target - q) - kd * dq
     return np.clip(
         nominal, 23.5 * np.clip(-1 - dq / 30, -1, 0), 23.5 * np.clip(1 - dq / 30, 0, 1)
     )
@@ -57,7 +61,7 @@ def check_actor():
         o,
         providers=["CPUExecutionProvider"],
     )
-    actor = Policy()
+    actor = Policy(ROOT / "results/go2/flat_v5.npz")
     rng = np.random.default_rng(1701)
     errs = []
     for i in range(128):

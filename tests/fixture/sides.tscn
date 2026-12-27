@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[sub_resource type="ConcavePolygonShape3D" id="Front"]
+data = PackedVector3Array(-2, 0, 2, -2, 0, -2, 2, 0, -2, -2, 0, 2, 2, 0, -2, 2, 0, 2)
+
+[sub_resource type="ConcavePolygonShape3D" id="Both"]
+backface_collision = true
+data = PackedVector3Array(-2, 0, 2, -2, 0, -2, 2, 0, -2, -2, 0, 2, 2, 0, -2, 2, 0, 2)
+
+[sub_resource type="ConcavePolygonShape3D" id="Back"]
+data = PackedVector3Array(2, 0, -2, -2, 0, -2, -2, 0, 2, 2, 0, 2, 2, 0, -2, -2, 0, 2)
+
+[sub_resource type="BoxMesh" id="Paint"]
+size = Vector3(4, 0.02, 4)
+
+[sub_resource type="BoxShape3D" id="Box"]
+size = Vector3(4, 0.3, 4)
+
+[node name="Decks" type="Node3D"]
+
+[node name="Floor" type="StaticBody3D" parent="."]
+
+[node name="FrontOnly" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("Front")
+
+[node name="Art1" type="MeshInstance3D" parent="Floor"]
+position = Vector3(0, -0.01, 0)
+mesh = SubResource("Paint")
+
+[node name="TwoSides" type="CollisionShape3D" parent="Floor"]
+position = Vector3(6, 0, 0)
+shape = SubResource("Both")
+
+[node name="BelowOnly" type="CollisionShape3D" parent="Floor"]
+position = Vector3(12, 0, 0)
+shape = SubResource("Back")
+
+[node name="Art2" type="MeshInstance3D" parent="Floor"]
+position = Vector3(12, -0.01, 0)
+mesh = SubResource("Paint")
+
+[node name="Solid" type="CollisionShape3D" parent="Floor"]
+position = Vector3(18, -0.15, 0)
+shape = SubResource("Box")
+
+[node name="Trigger" type="Area3D" parent="."]
+
+[node name="Pickup" type="CollisionShape3D" parent="Trigger"]
+position = Vector3(0, 0.3, 0)
+shape = SubResource("Both")

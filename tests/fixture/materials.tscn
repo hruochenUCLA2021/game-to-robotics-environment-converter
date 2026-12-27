@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[sub_resource type="Image" id="Checker"]
+data = {
+"data": PackedByteArray(255, 255, 255, 255, 180, 180, 180, 255, 180, 180, 180, 255, 255, 255, 255, 255),
+"format": "RGBA8",
+"height": 2,
+"mipmaps": false,
+"width": 2
+}
+
+[sub_resource type="ImageTexture" id="SharedTex"]
+image = SubResource("Checker")
+
+[sub_resource type="StandardMaterial3D" id="BaseRed"]
+albedo_color = Color(0.9, 0.1, 0.1, 1)
+albedo_texture = SubResource("SharedTex")
+
+[sub_resource type="StandardMaterial3D" id="SurfaceGreen"]
+albedo_color = Color(0.1, 0.8, 0.1, 1)
+
+[sub_resource type="StandardMaterial3D" id="InstanceBlue"]
+albedo_color = Color(0.1, 0.1, 0.7, 1)
+
+[sub_resource type="Shader" id="CustomShader"]
+code = "shader_type spatial;
+void fragment() { ALBEDO = vec3(0.9, 0.8, 0.5); }"
+
+[sub_resource type="ShaderMaterial" id="Custom"]
+shader = SubResource("CustomShader")
+
+[sub_resource type="BoxMesh" id="Shared"]
+material = SubResource("BaseRed")
+
+[sub_resource type="BoxShape3D" id="Solid"]
+
+[node name="Tints" type="Node3D"]
+
+[node name="Block" type="StaticBody3D" parent="."]
+
+[node name="Collider" type="CollisionShape3D" parent="Block"]
+shape = SubResource("Solid")
+
+[node name="Plain" type="MeshInstance3D" parent="Block"]
+mesh = SubResource("Shared")
+
+[node name="Green" type="MeshInstance3D" parent="."]
+position = Vector3(2, 0, 0)
+mesh = SubResource("Shared")
+surface_material_override/0 = SubResource("SurfaceGreen")
+
+[node name="Blue" type="MeshInstance3D" parent="."]
+position = Vector3(4, 0, 0)
+mesh = SubResource("Shared")
+surface_material_override/0 = SubResource("SurfaceGreen")
+material_override = SubResource("InstanceBlue")
+
+[node name="Custom" type="MeshInstance3D" parent="."]
+position = Vector3(6, 0, 0)
+mesh = SubResource("Shared")
+material_override = SubResource("Custom")

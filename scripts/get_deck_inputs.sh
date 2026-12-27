@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# Fetch only two pinned upstream directories. Keep any existing worktrees intact.
+# Fetch pinned upstream input directories. Keep existing worktrees intact.
 set -euo pipefail
+if [[ $# -gt 1 || ( $# == 1 && "$1" != --robot-only ) ]]; then
+    echo "Usage: scripts/get_deck_inputs.sh [--robot-only]" >&2
+    exit 2
+fi
 cd "$(dirname "$0")/.."
 mkdir -p references/repos
 fetch_deck_source() {
@@ -27,5 +31,6 @@ fetch_deck_source() {
 }
 fetch_deck_source https://github.com/google-deepmind/mujoco_menagerie.git mujoco_menagerie \
   0b8773ab17a2472e819ac366cd9f73d4df352435 unitree_go2
+if [[ $# -gt 0 ]]; then exit 0; fi
 fetch_deck_source https://github.com/eppl-erau-db/go2_rl_ws.git go2_rl_ws \
   146a64d9cec414ead91775fe2d43c722edc7c649 src/unitree_ros2_python/share/models

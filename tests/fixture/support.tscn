@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_slab"]
+size = Vector3(8, 2, 2.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_slab"]
+cull_mode = 2
+
+[sub_resource type="BoxMesh" id="BoxMesh_slab"]
+material = SubResource("StandardMaterial3D_slab")
+size = Vector3(8, 2, 2.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_marker"]
+size = Vector3(0.35, 0.8, 0.85)
+
+[sub_resource type="BoxMesh" id="BoxMesh_marker"]
+size = Vector3(0.35, 0.2, 0.85)
+
+[node name="RouteFixture" type="Node3D"]
+
+[node name="Deck" type="StaticBody3D" parent="."]
+position = Vector3(0, 1, 0)
+
+[node name="Solid" type="CollisionShape3D" parent="Deck"]
+shape = SubResource("BoxShape3D_slab")
+
+[node name="Surface" type="MeshInstance3D" parent="Deck"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("BoxMesh_slab")
+
+[node name="Beacon" type="Area3D" parent="." groups=["waypoints"]]
+position = Vector3(0, 2.55, 0)
+
+[node name="Volume" type="CollisionShape3D" parent="Beacon"]
+shape = SubResource("BoxShape3D_marker")
+
+[node name="Glyph" type="MeshInstance3D" parent="Beacon"]
+mesh = SubResource("BoxMesh_marker")

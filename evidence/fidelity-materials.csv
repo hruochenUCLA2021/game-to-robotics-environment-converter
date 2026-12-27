@@ -1,0 +1,4 @@
+scene,attempted,accepted,baked_atlases,textures,unresolved_shaders,omitted_nodes,usd_faces,mjcf_faces,clip_batches,mjcf_physics,usd_physics
+islands,340,339,14,16,1,40,170884,346230,3,2173,98
+complete,353,347,19,26,3,0,223364,398710,3,2173,98
+world,6,6,6,6,0,0,68,68,0,6,6

@@ -73,6 +73,31 @@ def prepare(qpos, cam, folder):
     )
 
 
+def follow_progress(previous, camera, current):
+    """Move only the camera along the original rail with a new time law."""
+    from scipy.ndimage import gaussian_filter1d
+
+    def monotone(trace):
+        # Logged arc lengths are quantized to the nearest centimetre. Keep
+        # time strictly ordered through the initial hold and final deceleration.
+        distance = np.maximum.accumulate(trace[:, 8])
+        if (
+            len(distance) < 3
+            or not np.isfinite(distance).all()
+            or distance[-1] - distance[0] < 1
+        ):
+            raise ValueError("Expected a complete tour")
+        filtered = gaussian_filter1d(distance, 12, mode="nearest")
+        phase = (filtered - filtered[0]) / (filtered[-1] - filtered[0])
+        return phase + 0.035 * np.linspace(0, 1, len(trace))
+
+    if abs(previous[-1, 8] - current[-1, 8]) > 0.2:
+        raise ValueError("Expected the same completed Sponza course")
+    t = np.interp(monotone(current), monotone(previous), np.arange(len(previous)))
+    t = gaussian_filter1d(t, 7, mode="nearest")
+    return CubicSpline(np.arange(len(previous)), camera, axis=0)(t)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
@@ -84,12 +109,20 @@ def main():
         default=RECORDING,
         help="Use a rerun with the same duration",
     )
+    p.add_argument(
+        "--follow-progress",
+        action="store_true",
+        help="Follow a complete new run along the recorded camera rail",
+    )
     args = p.parse_args()
     verify_robot()
     with np.load(RECORDING, allow_pickle=False) as f:
         camera = f["camera"]
+        previous = f["trace"]
     with np.load(args.motion, allow_pickle=False) as f:
         qpos, trace = f["qpos"], f["trace"]
+    if args.follow_progress:
+        camera = follow_progress(previous, camera, trace)
     validate(trace, qpos, camera)
     args.out.mkdir(parents=True, exist_ok=False)
     prepare(qpos, camera, args.out)

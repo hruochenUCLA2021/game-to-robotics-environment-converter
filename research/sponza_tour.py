@@ -6,9 +6,7 @@ pose. The learned inner loop controls the joints without a map or camera input.
 
 import argparse
 import csv
-import itertools
 import json
-import zipfile
 from pathlib import Path
 
 import mujoco as mj
@@ -18,12 +16,13 @@ from scipy.spatial.transform import Rotation
 
 from grec.contacts import Monitor
 from grec.go2 import Q0, ROOT
+from grec.locomotion import HIM_SHA as HIM_SHA, HimLoco, mlp, read_him as read_him
 from grec.trials import basis
+from grec.locomotion import create_policy
 from research.deck_benchmark import actor_layers, verify_robot
 from research.mj_walk import MJRunner, robot_model
 from research.sponza_replay import digest
 
-HIM_SHA = "d9945f85a39944aaf241a67f7d2b25a15326a0222d0e503aeb05a7f188430509"
 WORLD_SHA = "6ea226920e1c01083506c6dd543434dc1477c671e7d0f552cb3bdc2d91736ff0"
 RECORDING = ROOT / "evidence/sponza-tour.npz"
 FLOOR = -0.02112101010974024
@@ -73,52 +72,14 @@ class Course:
         return i + np.argmin(np.sum(v * v, axis=1))
 
 
-def read_him(path):
-    """Read the known float tensors from the pinned file without executing model code."""
-    if digest(path) != HIM_SHA:
-        raise ValueError("Unrecognized HIMLoco checkpoint. See media/README.md")
-    with zipfile.ZipFile(path) as z:
-
-        def load(i, shape):
-            a = np.frombuffer(z.read(f"policy/data/{i}"), dtype="<f4").reshape(shape)
-            if not np.isfinite(a).all():
-                raise ValueError("Invalid checkpoint data")
-            return a
-
-        def layers(dims, start):
-            return [
-                (load(start + i * 2, (b, a)), load(start + i * 2 + 1, (b,)))
-                for i, (a, b) in enumerate(itertools.pairwise(dims))
-            ]
-
-        return layers([64, 512, 256, 128, 12], 0), layers([270, 128, 64, 19], 8)
-
-
-def mlp(layers, x):
-    x = np.asarray(x, dtype=np.float32)
-    for i, (w, b) in enumerate(layers):
-        x = w @ x + b
-        if i < len(layers) - 1:
-            x = np.maximum(0, x) + np.expm1(np.minimum(0, x))
-    return x
-
-
-class Controller:
+class Controller(HimLoco):
     """Model-specific ordering, observation scales, neutral angles and PD gains."""
 
     def __init__(self, checkpoint):
         self.last = np.zeros(12)
         self.him = checkpoint is not None
         if self.him:
-            self.layers, self.estimator = read_him(checkpoint)
-            self.q = np.array(
-                [0.1, -0.1, 0.1, -0.1, 0.8, 0.8, 1.0, 1.0, -1.5, -1.5, -1.5, -1.5]
-            )
-            self.order = np.array([0, 4, 8, 1, 5, 9, 2, 6, 10, 3, 7, 11])
-            self.inverse = np.argsort(self.order)
-            self.gains = 40.0, 1.0
-            self.scale = np.repeat([0.125, 0.25, 0.25], 4)
-            self.history = np.zeros((6, 45), dtype="f")
+            super().__init__(checkpoint)
         else:
             self.layers, _ = actor_layers("flat_policy_v6")
             self.q = Q0.copy()
@@ -127,22 +88,7 @@ class Controller:
     def target(self, w, g, cmd, q, dq):
         rel = q - self.q
         if self.him:
-            x = np.concatenate(
-                [
-                    cmd * [2.0, 2.0, 0.25],
-                    w * 0.25,
-                    g,
-                    rel[self.order],
-                    dq[self.order] * 0.05,
-                    self.last,
-                ]
-            )
-            self.history[1:] = self.history[:-1]
-            self.history[0] = x
-            enc = mlp(self.estimator, self.history.ravel())
-            enc[3:] /= max(np.linalg.norm(enc[3:]), 1e-12)
-            self.last = mlp(self.layers, np.concatenate([x, enc]))
-            return self.q + self.scale * self.last[self.inverse]
+            return super().target(w, g, cmd, q, dq)
         self.last = mlp(self.layers, np.concatenate([w, g, cmd, rel, dq, self.last]))
         return self.q + 0.25 * self.last
 
@@ -153,7 +99,8 @@ def smooth(a, b, t):
 
 
 class Steering:
-    def __init__(self, plan):
+    def __init__(self, plan, *, symmetry=False):
+        self.symmetry = symmetry
         self.plan = plan
         self.i = 0
         self.integral = 0.0
@@ -181,10 +128,20 @@ class Steering:
         if t > 0.28 + 1:
             self.integral = np.clip(self.integral + lateral * DT, -0.28, 0.28)
         side = np.clip(
-            -1.05 * lateral - 0.43 * self.integral + 0.024 - 0.27 * err, -0.23, 0.23
+            -1.05 * lateral
+            - 0.43 * self.integral
+            + (0.0 if self.symmetry else 0.024)
+            - 0.27 * err,
+            -0.23,
+            0.23,
         )
         wz = np.clip(
-            0.065 + 1.27 * forward * kappa + 2.3 * err - 0.9 * lateral, -1.1, 1.1
+            (0.0 if self.symmetry else 0.065)
+            + 1.27 * forward * kappa
+            + 2.3 * err
+            - 0.9 * lateral,
+            -1.1,
+            1.1,
         )
         target = np.array([forward, side, wz])
         if i >= end - 8 and self.finish is None:
@@ -195,8 +152,8 @@ class Steering:
         return progress, lateral, err, self.cmd
 
 
-def run(model, plan, checkpoint, seed):
-    control = Controller(checkpoint)
+def run(model, plan, checkpoint, seed, *, symmetry=False):
+    control = create_policy("symmetry") if symmetry else Controller(checkpoint)
     m = robot_model(model / "scene.xml")
     for name in ("FL", "FR", "RL", "RR"):
         m.geom(name).solref[0] = 0.010
@@ -205,12 +162,13 @@ def run(model, plan, checkpoint, seed):
     d = sim.d
     rng = np.random.default_rng(seed)
     offset, dyaw = rng.uniform(-0.05, 0.05), rng.uniform(-0.026, 0.026)
-    d.qpos[:3] = [*plan.p[0], FLOOR + (0.32 if control.him else 0.348)]
+    height = 0.34 if symmetry else (0.32 if control.him else 0.348)
+    d.qpos[:3] = [*plan.p[0], FLOOR + height]
     d.qpos[1] += offset
     d.qpos[3:7] = [np.cos(dyaw / 2), 0, 0, np.sin(dyaw / 2)]
     d.qpos[sim.qid] = control.q
     mj.mj_forward(m, d)
-    steer = Steering(plan)
+    steer = Steering(plan, symmetry=symmetry)
     monitor = Monitor(sim)
     names = {
         g["id"]: g["source"] for g in json.loads((model / "shapes.json").read_text())
@@ -231,7 +189,11 @@ def run(model, plan, checkpoint, seed):
         if abs(side) > 0.7 or abs(err) > 1.0:
             status = "off_route"
             break
-        target = control.target(w, -R[2], cmd, q, dq)
+        target = (
+            control.update(R.T @ v, w, -R[2], cmd, q, dq)
+            if symmetry
+            else control.target(w, -R[2], cmd, q, dq)
+        )
         rows.append(np.r_[k * DT, pos, quat, along, side, err, cmd, q, R.T @ v, w, dq])
         for _ in range(sim.step_count):
             speed = d.qvel[sim.vid]
@@ -254,7 +216,7 @@ def run(model, plan, checkpoint, seed):
     stats = monitor.summary()
     summary = metrics(np.asarray(rows), plan)
     summary.update(opposed_steps=stats["opposed_steps"], other_contacts=other)
-    label = "himloco" if control.him else "eppl_v6"
+    label = "symmetry_v1_77k" if symmetry else ("himloco" if control.him else "eppl_v6")
     return (
         dict(policy=label, seed=seed, status=status, **summary),
         np.asarray(rows),
@@ -298,14 +260,30 @@ def main():
     p.add_argument(
         "--model", type=Path, required=True, help="Sponza single-floor model directory"
     )
+    controller = p.add_mutually_exclusive_group(required=True)
+    controller.add_argument(
+        "--him",
+        type=Path,
+        help="Pinned rl_sar HIMLoco checkpoint for the historical tour",
+    )
+    controller.add_argument(
+        "--symmetry", action="store_true", help="Use the verified ten-frame Go2 policy"
+    )
     p.add_argument(
-        "--him", type=Path, required=True, help="Pinned rl_sar HIMLoco checkpoint"
+        "--trials",
+        type=int,
+        default=1,
+        help="Runs starting at seed 1701 unless --paired is set",
     )
     p.add_argument("--out", type=Path, required=True, help="New output directory")
     p.add_argument(
         "--paired", action="store_true", help="Run both controllers for all ten starts"
     )
     args = p.parse_args()
+    if args.trials < 1 or (args.paired and (args.symmetry or args.trials != 1)):
+        p.error(
+            "--paired uses the historical --him and v6 actors and fixes ten trials. Otherwise provide a positive count."
+        )
     verify_robot()
     if digest(args.model / "scene.xml") != WORLD_SHA:
         p.error("Unexpected scene.xml. See media/README.md for the export command.")
@@ -314,8 +292,10 @@ def main():
     with (args.out / "runs.csv").open("w", newline="") as f:
         writer = None
         for checkpoint in [args.him, None] if args.paired else [args.him]:
-            for seed in range(1701, 1711 if args.paired else 1702):
-                info, trace, poses = run(args.model, plan, checkpoint, seed)
+            for seed in range(1701, 1711 if args.paired else 1701 + args.trials):
+                info, trace, poses = run(
+                    args.model, plan, checkpoint, seed, symmetry=args.symmetry
+                )
                 if writer is None:
                     writer = csv.DictWriter(
                         f, fieldnames=list(info), lineterminator="\n"
@@ -336,6 +316,10 @@ def main():
                     "samples",
                     flush=True,
                 )
+                if args.symmetry and seed == 1701:
+                    np.savez_compressed(
+                        args.out / "motion.npz", trace=trace, qpos=poses
+                    )
                 if checkpoint and seed == 1701:
                     np.savez_compressed(
                         args.out / "motion.npz", trace=trace, qpos=poses

@@ -1,0 +1,98 @@
+[gd_scene format=3]
+
+[sub_resource type="Shader" id="Chart"]
+code = "shader_type spatial;
+render_mode cull_disabled;
+uniform float blue = 0.25;
+void fragment() {
+    ALBEDO = vec3(UV.x, UV.y, blue);
+    ROUGHNESS = 0.35;
+    METALLIC = 0.6;
+    AO = 0.7;
+    EMISSION = vec3(0.1, 0.2, 0.3);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="UV"]
+shader = SubResource("Chart")
+
+[sub_resource type="Shader" id="Leaves"]
+code = "shader_type spatial;
+render_mode cull_disabled;
+void fragment() {
+    ALBEDO = vec3(0.2, 0.7, 0.1);
+    ALPHA = step(0.5, UV.x);
+    ALPHA_SCISSOR_THRESHOLD = 0.5;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="Cutout"]
+shader = SubResource("Leaves")
+
+[sub_resource type="Shader" id="Pulse"]
+code = "shader_type spatial;
+void fragment() { ALBEDO = vec3(sin(TIME)); }
+"
+
+[sub_resource type="ShaderMaterial" id="Animated"]
+shader = SubResource("Pulse")
+
+[sub_resource type="Gradient" id="Green"]
+colors = PackedColorArray(0.1, 0.4, 0.2, 1, 0.2, 0.6, 0.3, 1)
+
+[sub_resource type="GradientTexture1D" id="Ramp"]
+gradient = SubResource("Green")
+
+[sub_resource type="Shader" id="GradientShader"]
+code = "shader_type spatial;
+uniform sampler2D color_ramp : source_color;
+void vertex() { VERTEX.x += sin(TIME)*0.01; }
+void fragment() { ALBEDO = texture(color_ramp, vec2(UV.x, 0.5)).rgb; }
+"
+
+[sub_resource type="ShaderMaterial" id="Grass"]
+shader = SubResource("GradientShader")
+shader_parameter/color_ramp = SubResource("Ramp")
+
+[sub_resource type="PlaneMesh" id="Panel"]
+size = Vector2(2, 2)
+material = SubResource("UV")
+
+[sub_resource type="BoxShape3D" id="Support"]
+size = Vector3(2, 0.2, 2)
+
+[node name="Calibration" type="Node3D"]
+
+[node name="Body" type="StaticBody3D" parent="."]
+
+[node name="Solid" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, -0.1, 0)
+shape = SubResource("Support")
+
+[node name="Chart" type="MeshInstance3D" parent="."]
+mesh = SubResource("Panel")
+
+[node name="Reuse" type="MeshInstance3D" parent="."]
+position = Vector3(-3, 0, 0)
+mesh = SubResource("Panel")
+
+[node name="Clip" type="MeshInstance3D" parent="."]
+position = Vector3(3, 0, 0)
+mesh = SubResource("Panel")
+surface_material_override/0 = SubResource("Cutout")
+
+[node name="Unsupported" type="MeshInstance3D" parent="."]
+position = Vector3(6, 0, 0)
+mesh = SubResource("Panel")
+material_override = SubResource("Animated")
+
+[node name="Gradient" type="MeshInstance3D" parent="."]
+position = Vector3(9, 0, 0)
+mesh = SubResource("Panel")
+material_override = SubResource("Grass")
+
+[node name="Pilot" type="CharacterBody3D" parent="."]
+
+[node name="Coat" type="MeshInstance3D" parent="Pilot"]
+position = Vector3(15, 0, 0)
+mesh = SubResource("Panel")

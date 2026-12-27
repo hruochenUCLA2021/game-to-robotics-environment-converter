@@ -85,7 +85,7 @@ def actor_layers(name):
     layers = [
         (params[f"actor.{j}.weight"], params[f"actor.{j}.bias"]) for j in (0, 2, 4, 6)
     ]
-    actor = Policy()
+    actor = Policy(ROOT / "results/go2" / f"flat_{name[-2:]}.npz")
     if name == "flat_policy_v5":
         require(
             all(
@@ -205,7 +205,7 @@ def run_experiment(out, original=None):
                 build_deck(scene, nx, ny)
             else:
                 scene = original / f"parts_{n}" / "scene.xml"
-            sim = MJRunner(robot_model(scene))
+            sim = MJRunner(robot_model(scene), policy_name=f"eppl-{name[-2:]}")
             sim.monitor = Monitor(sim)
             records = []
             for index in range(10):

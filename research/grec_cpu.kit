@@ -1,0 +1,27 @@
+[package]
+title = "GREC headless physics"
+version = "1.0.0"
+
+[dependencies]
+"isaacsim.simulation_app" = {}
+"isaacsim.core.api" = {}
+"omni.physx" = {}
+"omni.physx.tensors" = {}
+"omni.kit.loop" = {}
+"omni.usd" = {}
+
+[settings.app]
+name = "GREC"
+version = "5.1.0"
+folder = "${exe-path}/"
+versionFile = "${exe-path}/VERSION"
+content.emptyStageOnStart = false
+exts.registryEnabled = false
+exts.folders = [
+    "${exe-path}/extscore", "${exe-path}/exts", "${exe-path}/../exts",
+    "${exe-path}/../extscache", "${exe-path}/../extsDeprecated"
+]
+[settings.physics]
+updateToUsd = false
+updateVelocitiesToUsd = false
+updateForceSensorsToUsd = false

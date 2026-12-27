@@ -2,35 +2,22 @@
 
 from pathlib import Path
 import os, math, json
+from research.isaac_static import close_kit, open_kit
 
 root = Path(__file__).resolve().parents[1]
 CAPTURE_CONTACTS = os.getenv("GREC_DISABLE_CONTACT_REPORT") != "1"
-from isaacsim import SimulationApp
 
-app = SimulationApp(
-    {
-        "headless": True,
-        "width": 320,
-        "height": 240,
-        "multi_gpu": False,
-        "enable_crashreporter": False,
-        "extra_args": [
-            "--/app/enableTelemetry=false",
-            "--/app/file/ignoreUnsavedOnExit=true",
-            "--/app/settings/persistent=false",
-            "--/app/extensions/registryEnabled=false",
-        ],
-    }
-)
+app = open_kit()
 import numpy as np
 import omni.usd, omni.physx, omni.physics.tensors
 from pxr import UsdGeom, UsdPhysics, PhysxSchema, Gf, UsdShade
 from isaacsim.core.api import SimulationContext
-from grec.go2 import DT, DECIMATION, Policy, NAMES, Q0, torque
+from grec.go2 import DT, DECIMATION, NAMES, torque
+from grec.locomotion import DEFAULT_POLICY, create_policy
 from grec.trials import basis, run, ROUTES
 
 
-def build(st, origin):
+def build(st, origin, neutral):
     data = json.loads((root / "results/go2/links.json").read_text())
     base = "/World/Go2"
     main = UsdGeom.Xform.Define(st, base).GetPrim()
@@ -109,12 +96,13 @@ def build(st, origin):
             pj.CreateArmatureAttr(0.003)
             pj.CreateJointFrictionAttr(0.0)
             a = PhysxSchema.JointStateAPI.Apply(joint.GetPrim(), "angular")
-            a.CreatePositionAttr(math.degrees(Q0[NAMES.index(j["name"])]))
+            a.CreatePositionAttr(math.degrees(neutral[NAMES.index(j["name"])]))
     print("GREC_BODY", len(pos), flush=True)
 
 
 class Runner:
-    def __init__(self, ctx):
+    def __init__(self, ctx, policy_name):
+        self.policy_name = policy_name
         self.ctx = ctx
         self.pi = omni.physx.get_physx_simulation_interface()
         self.t = 0.0
@@ -144,11 +132,11 @@ class Runner:
         )
         self.robot.set_root_velocities(np.zeros((1, 6), np.float32), self.sel)
         q = np.empty((1, 12), np.float32)
-        q[0, self.idx] = Q0
+        self.policy = create_policy(self.policy_name)
+        q[0, self.idx] = self.policy.q
         self.robot.set_dof_positions(q, self.sel)
         self.robot.set_dof_velocities(np.zeros_like(q), self.sel)
         self.robot.set_dof_actuation_forces(np.zeros_like(q), self.sel)
-        self.policy = Policy()
 
     def state(self):
         state = self.robot.get_root_transforms()[0].copy().astype(float)
@@ -169,14 +157,23 @@ class Runner:
         for _ in range(DECIMATION):
             q = self.robot.get_dof_positions()[0, self.idx]
             dq = self.robot.get_dof_velocities()[0, self.idx]
-            force[0, self.idx] = torque(target, q, dq)
+            force[0, self.idx] = torque(target, q, dq, *self.policy.gains)
             self.robot.set_dof_actuation_forces(force, self.sel)
             self.pi.simulate(DT, self.t)
             self.pi.fetch_results()
             self.t += DT
 
 
-def _simulate(route, scene, n, out):
+def _simulate(
+    route, scene, n, out, *, first_seed=1701, policy_name=DEFAULT_POLICY, speed=0.78
+):
+    # These trials step one CPU articulation. Extra PhysX worker dispatches
+    # can cost more than the small solve. No global preference is written.
+    threads = int(os.environ.get("GREC_PHYSX_THREADS", "0"))
+    if threads < 0:
+        raise ValueError("GREC_PHYSX_THREADS must be non-negative")
+    omni.physx.get_physx_interface().set_thread_count(threads)
+    print("GREC_PHYSX_THREADS", threads, flush=True)
     st = omni.usd.get_context().get_stage()
     UsdGeom.SetStageUpAxis(st, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(st, 1.0)
@@ -188,7 +185,7 @@ def _simulate(route, scene, n, out):
         raise ValueError("No static colliders in the exported USD")
     print("GREC_STATIC", count)
     x, y, z = ROUTES[route][:3]
-    build(st, [x, y, z + 0.34])
+    build(st, [x, y, z + 0.34], create_policy(policy_name).q)
     ctx = SimulationContext(
         physics_dt=DT,
         rendering_dt=0.02,
@@ -203,16 +200,36 @@ def _simulate(route, scene, n, out):
     for key in ["updateToUsd", "updateVelocitiesToUsd", "updateForceSensorsToUsd"]:
         carb.settings.get_settings().set_bool("/physics/" + key, False)
     ctx.reset()
-    sim = Runner(ctx)
+    sim = Runner(ctx, policy_name)
     print("GREC_DT", ctx.get_physics_dt())
     try:
-        return run(sim, route, n, out, "Isaac Sim 5.1 / PhysX CPU")
+        return run(
+            sim,
+            route,
+            n,
+            out,
+            "Isaac Sim 5.1 / PhysX CPU",
+            first_seed=first_seed,
+            speed=speed,
+        )
     finally:
+        del sim
         ctx.stop()
+        SimulationContext.clear_instance()
 
 
-def simulate(route, scene, n, out):
+def simulate(
+    route, scene, n, out, *, first_seed=1701, policy_name=DEFAULT_POLICY, speed=0.78
+):
     try:
-        return _simulate(route, scene, n, out)
+        return _simulate(
+            route,
+            scene,
+            n,
+            out,
+            first_seed=first_seed,
+            policy_name=policy_name,
+            speed=speed,
+        )
     finally:
-        app.close()
+        close_kit(app)

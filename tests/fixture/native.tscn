@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxMesh" id="FloorMesh"]
+size = Vector3(10, 0.4, 4)
+
+[sub_resource type="BoxShape3D" id="FloorShape"]
+size = Vector3(10, 0.4, 4)
+
+[sub_resource type="BoxMesh" id="Artwork"]
+size = Vector3(1, 0.2, 1.2)
+
+[sub_resource type="BoxShape3D" id="Barrier"]
+size = Vector3(0.2, 1, 0.6)
+
+[node name="Level" type="Node3D"]
+
+[node name="Pad" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.2, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Pad"]
+mesh = SubResource("FloorMesh")
+
+[node name="Collider" type="CollisionShape3D" parent="Pad"]
+shape = SubResource("FloorShape")
+
+[node name="Paint" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.35, 0)
+mesh = SubResource("Artwork")
+
+[node name="Wall" type="StaticBody3D" parent="."]
+position = Vector3(0.4, 0.5, -1.3)
+
+[node name="Collider" type="CollisionShape3D" parent="Wall"]
+shape = SubResource("Barrier")
+
+[node name="Pilot" type="CharacterBody3D" parent="."]
+position = Vector3(0, 0.22, 0)

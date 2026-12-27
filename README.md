@@ -1,25 +1,40 @@
 # Game-to-Robotics Environment Converter
 
-Turn a Godot 4 game level into a robot simulation in **MuJoCo** or **Isaac Sim**.
+Turn game levels into **MuJoCo** and **Isaac Sim** environments and test them with a walking robot.
 
-**Go2 in Sponza · Full walk · 1:36.72** &nbsp; [Download 1080p MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-tour.mp4) · [Route map](evidence/sponza-tour.png) · [Offline player](media/README.md#follow-the-robot-on-the-map)
+**CDMX Eagle · Canal walk · 1:19.34** &nbsp; [1080p MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-cdmx.mp4) · [How the city was converted](CDMX.md)
 
 <picture>
-  <source type="image/avif" srcset="media/go2-sponza-full.avif">
-  <img src="media/go2-sponza-compact.webp" width="896" alt="A Unitree Go2 walks through the Sponza courtyard, follows both side arcades and returns to the courtyard in one take.">
+  <source type="image/avif" srcset="media/go2-cdmx.avif">
+  <img src="media/go2-cdmx.webp" width="896" alt="A Unitree Go2 walks along a sunlit canal in CDMX Eagle, passing pottery, trees and a landing.">
 </picture>
 
-The full 96.72 s walk loops automatically. Use the MP4 to pause or seek.
+Go2 walks **58.8 m** beside the canal. Isaac Sim computes the motion on a converted street. The original [CDMX Eagle](https://github.com/nim442/cdmx-eagle) WebGPU renderer replays it.
 
-Go2 travels **62.05 m** in one continuous take. MuJoCo simulates the contacts and a learned controller drives the legs. Godot renders the recorded motion in the original scene. [Reproduce this walk](media/README.md#run-the-physics-again).
+**Sponza · Courtyard and arcades · 1:39.52** &nbsp; [1080p MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-symmetry.mp4) · [Reproduce the walk](WALKING.md#re-run-the-long-sponza-course)
+
+<picture>
+  <source type="image/avif" srcset="media/go2-sponza-symmetry.avif">
+  <img src="media/go2-sponza-symmetry.webp" width="896" alt="The same Go2 controller guides the robot through both Sponza arcades and back across the courtyard.">
+</picture>
+
+Go2 travels **61.64 m** around the courtyard and through both arcades. MuJoCo computes the motion on the recovered floor. Godot renders the original [Sponza scene](https://github.com/Calinou/godot-sponza).
+
+Both previews loop through one continuous run at real speed. The same [pretrained policy](WALKING.md) controls all 12 joints. A separate controller follows a prescribed route using the simulated body pose. [Playback and sources](media/README.md)
 
 **Ruochen Hou** · [Cite v0.1.0](CITATION.cff) · [中文指南](CONVERTER.zh.md) · [Experiment data](evidence/trials.csv)
 
 ## What the converter does
 
-Export **MJCF** and **OpenUSD Physics** from one scene snapshot. Trace colliders back to source nodes, check a proposed route, then run a robot policy on the exported model.
+Export **MJCF** and **OpenUSD Physics** from the same Godot scene. The default command reads authored static collisions. A player spawn, a floor estimate and a walking policy are all optional.
 
+This development version adds GridMap cells, a separate Area3D index, layered collision geometry and direct checks against the original Godot physics world. The [tagged v0.1.0 files](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/tree/v0.1.0) remain available.
+
+- [Start with the Go2 preset and an optional trigger task](AREA_TASKS.md) or [check the 10-map results](evidence/route-tasks.md).
 - [Convert a Godot scene](#convert-the-included-godot-scene) using the included fixture or a trusted project.
+- [Choose a collision method and check the source](STATIC_SCENES.md) when an arch is sealed, a visual covers the ground or a simulation disagrees with Godot.
+- [Transfer native collision faces, bake shader colors and replay Go2](SCENE_FIDELITY.md) using a single game level.
+- [Inspect the fixed five-project comparison](evidence/static-scenes.md) and the separate open-mesh follow-up.
 - [Walk a Go2 through a doorway](#walk-the-doorway-with-go2) with the same controller in both simulators.
 - [Compare 80 flat-deck trials](#how-collision-partitions-affect-walking) to see how internal collision boundaries can change locomotion.
 
@@ -50,31 +65,62 @@ Only open trusted copies. Godot project imports, plugins and runtime scripts can
 project=/absolute/path/to/your-project
 scripts/godot.sh --path "$project" --import
 python -m grec --project "$project" --scene res://level.tscn \
-    --out results/level --visuals --suggest-route
+    --out results/level --visuals
 python -m grec.audit results/level/model
 ```
 
-The default input is enabled static collision geometry on layer 1. Use `--layer` for a different bitmask, `--frames` to sample a running procedural scene, or `--roi` to crop a large area. Coordinates are in metres with Z up. Godot (x, y, z) maps to (x, −z, y). A manual `--route` specifies start X, start Y, ground Z, heading in degrees and distance in metres.
+Omit `--visuals` for physics only. The default mode, `layered`, selects enabled static geometry on layer 1. Use `--layer` for a different bitmask, `--frames` to run a trusted procedural scene, or `--roi` to select overlapping geometry. Coordinates use metres and Z up. Godot (x, y, z) maps to (x, −z, y).
+
+Add one of `--route X Y Z YAW_DEG LENGTH_M`, `--suggest-route` or `--spawn-route [CHARACTER_PATH]` to check a straight line. To measure support in Godot and the exported MJCF when foliage obscures the ground, use `--route-source godot` with the original project. The visual measurements remain in the report.
+
+Look for `export_status` and `route_status` in `run.json`. A verified model can have a rejected route or an unavailable proposal. Review skipped shapes and possible convex fill in `model/report.json` even after a successful reload.
 
 | Component | Purpose |
 |---|---|
 | [Scene extraction](grec/extract.gd) | Collect node transforms, mesh buffers and collision shapes in Godot. |
-| [Geometry conversion](grec/convert.py) | Export static primitives and decomposed shapes to the two simulation formats. |
+| [Geometry conversion](grec/convert.py) | Export primitives, heightfields and convex parts to both simulators. |
+| [Interaction data](grec/areas.py) | Record trigger geometry, node groups and observable signal connections without generating game logic. |
 | [Reload audit](grec/audit.py) | Compare saved shapes, dimensions and transforms with their source records. |
 | [Route checks](grec/route.py) | Sample body clearance, visual surfaces and MJCF support along a straight route. |
 | [Rectangle merging](grec/merge.py) | Combine compatible coplanar boxes only when they cover a solid rectangle. |
 
-If the geometry checks pass, the output includes `model/route.json`. Inspect the route before running it. A long open line can lie outside the intended play area. Complex shaders, arbitrary game scripts, automatic joint inference and general multilevel reconstruction are outside this release.
+A requested route that passes the geometric checks produces `model/route.json`. Inspect the route before running it. A long open line can lie outside the intended play area. Complex shaders, arbitrary game scripts, automatic joint inference and general multilevel reconstruction remain outside the scope of the static converter.
+
+### Start with a prepared game map
+
+```bash
+python -m grec --project "$project" --scene res://level.tscn \
+    --preset go2 --suggest-route --static-visuals --out results/robot
+```
+
+The preset selects static surface geometry, CSG evaluation, guarded support and USD collision grouping. Remove `--suggest-route` for a model without route search. Add `--target-area` and `--avoid-area` with exact paths from `areas.json` to constrain a route. Scoring and pickup visuals are opt-in.
+
+On ten prepared maps, Go2 reached all 200 selected endpoints. **Two of five additional projects** passed the first conversion and route check without follow-up work. Some earlier versions reached the goal while trapping a foot at a seam. [See the first-pass failures, raw distance errors and paired contact study](evidence/route-tasks.md). The [task guide](AREA_TASKS.md) includes an executable fixture and a comparison between base-point and whole-robot sensor events.
+
+### Convert an outdoor level with a robot route
+
+For an imported, trusted Godot project with an open triangle surface, this example searches for a flat route and saves a separate visual model. Set `project` and the scene path for the local level.
+
+```bash
+python -m grec --project "$project" --scene res://main.tscn --out results/outdoor \
+    --mode surface --align-front --support-depth-mm 20 --usd-mesh source \
+    --static-visuals --bake-materials --suggest-route --route-source godot
+```
+
+The 20 mm backing is an experimental Go2 setting. Check clearance below overpasses. Baking requires a working Godot Forward+ renderer. Omit `--bake-materials` for standard visual materials without a graphics device. Use `--bake-csg` for levels built with boolean shapes. Area3D regions remain separate from physical contacts.
+
+Review `run.json`, `model/audit.json`, `model/appearance_audit.json` and `model/route_check.json`. See [the validation study](evidence/scene-fidelity.md) for the tested portions of five maps, including unresolved first-hit differences.
 
 ## Walk the doorway with Go2
 
-The motion tests need separately obtained upstream models. Review their terms first. The [acquisition script](scripts/get_deck_inputs.sh) uses Git sparse checkout at fixed revisions. Skip that step if you already have the [required files](#model-sources). The default controller is an existing flat-ground reinforcement learning policy.
+The motion tests need separately obtained upstream models. Review their terms first. The [acquisition script](scripts/get_deck_inputs.sh) uses Git sparse checkout at fixed revisions. Skip that step if you already have the [required files](#model-sources). The default Go2 policy is [symmetry_v1_77k](https://huggingface.co/wty-yy/go2_rl_gym_data/tree/main/go2_rl_robotlab). It reads ten frames of joint and inertial observations and commands. This is a third-party locomotion policy.
 
 ```bash
 source scripts/env.sh
-bash scripts/get_deck_inputs.sh
-python -m research.prepare_policy
+bash scripts/get_deck_inputs.sh --robot-only
+python -m research.prepare_policy --download-symmetry
 python -m research.walk example/model --out results/door-mujoco
+python -m research.gait_check example/model results/door-mujoco --out results/door-mujoco-gait.json
 ```
 
 For the optional Isaac Sim run, configure a separate Isaac Sim 5.1 Python environment first. Generate link data in the converter environment. Set `ISAAC_PYTHON` to the interpreter in the environment where Isaac Sim is already installed and configured. The launcher uses CPU PhysX and a headless Kit session. The reference machine has an NVIDIA GPU.
@@ -85,14 +131,16 @@ export ISAAC_PYTHON=/absolute/path/to/isaac-environment/bin/python
 scripts/walk_isaac.sh example/model results/door-isaac
 ```
 
-The two runs use the same 3.8 m path, v5 checkpoint, heading correction and ten starting perturbations (seeds 1701–1710). Each output folder contains a summary and per-trial CSV logs. To test another exported level, replace `example/model` with its checked model directory.
+The two runs use the same 3.8 m path, symmetry_v1_77k checkpoint, heading correction and ten starting perturbations (seeds 1701–1710). Each output folder contains a summary and per-trial CSV logs. To test another exported level, replace `example/model` with its checked model directory.
 
 | Doorway result | Reached | Median simulated time |
 |---|---:|---:|
-| MuJoCo 3.9.0 | 10/10 | 6.16 s |
-| Isaac Sim 5.1, CPU PhysX | 10/10 | 5.24 s |
+| MuJoCo 3.9.0 | 10/10 | 6.69 s |
+| Isaac Sim 5.1, CPU PhysX | 10/10 | 6.14 s |
 
-[Doorway measurements](evidence/doorway.csv) include elapsed time, forward distance, maximum lateral deviation and minimum base height. Matching arrival counts can coexist with different timing and contacts. The controller uses simulator pose feedback to stay on the line. These runs test one route under specific actuator assumptions.
+[Doorway measurements](evidence/door-symmetry.csv) include elapsed time, forward distance, maximum lateral deviation and minimum base height. Matching arrival counts can coexist with different timing and contacts. The controller uses simulator pose feedback to stay on the line. These runs test one route under specific actuator assumptions.
+
+The [earlier doorway trials](evidence/doorway.csv) used EPPL v5, which produces synchronized hopping. Run with `--policy eppl-v5` after preparing the historical weights to reproduce that specific baseline. The [gait checks](WALKING.md) separate arrival, contact and foot lift.
 
 ## How collision partitions affect walking
 
@@ -122,16 +170,18 @@ The CPU-only deck study needs NumPy, SciPy, MuJoCo, ONNX and ONNX Runtime from t
 - [MuJoCo Menagerie, Unitree Go2](https://github.com/google-deepmind/mujoco_menagerie/tree/0b8773ab17a2472e819ac366cd9f73d4df352435/unitree_go2) at `mujoco_menagerie/unitree_go2/`, including `go2.xml` and `assets/`.
 - [Go2 policies from Embry-Riddle’s Engineering Physics Propulsion Laboratory (EPPL)](https://github.com/eppl-erau-db/go2_rl_ws/tree/146a64d9cec414ead91775fe2d43c722edc7c649/src/unitree_ros2_python/share/models) at `go2_rl_ws/src/unitree_ros2_python/share/models/`, including `flat_policy_v5.onnx` and `flat_policy_v6.onnx`.
 
-The [Sponza tour](media/README.md) uses a separate [HIMLoco checkpoint from rl_sar](https://github.com/fan-ziqi/rl_sar/tree/376d42c9b128f963ab08579762d5a216a976ce39/policy/go2/himloco). Both projects provide third-party controllers for Go2.
+The [archived 96.72 s Sponza tour](media/README.md#archived-sponza-tour) used a separate [HIMLoco checkpoint from rl_sar](https://github.com/fan-ziqi/rl_sar/tree/376d42c9b128f963ab08579762d5a216a976ce39/policy/go2/himloco). The two films above use [wty-yy’s symmetry_v1_77k checkpoint](WALKING.md). All three sources provide third-party controllers for Go2.
 
 The benchmark checks the XML and both ONNX files against their SHA-256 digests and compares each NumPy actor with 128 ONNX Runtime evaluations.
 
 ### Reproduce the 80 trials
 
-Run the acquisition and policy preparation steps under [Walk the doorway with Go2](#walk-the-doorway-with-go2) first. You can skip the doorway simulation. The deck uses the same inputs and rebuilds four surfaces procedurally.
+The historical deck study uses both EPPL actors. Acquire the two pinned sources and prepare their weights separately. The deck rebuilds four surfaces procedurally.
 
 ```bash
 source scripts/env.sh
+bash scripts/get_deck_inputs.sh
+python -m research.prepare_policy
 python -m research.deck_benchmark --out results/my-deck
 python -m research.compare_deck evidence/trials.csv results/my-deck
 ```

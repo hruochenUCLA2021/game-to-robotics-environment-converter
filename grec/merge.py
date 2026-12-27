@@ -5,22 +5,25 @@ and positive-area overlaps alone. The input files are never modified.
 """
 
 import argparse
-from collections import Counter, defaultdict
 import json
+from collections import Counter, defaultdict
 from pathlib import Path
+
 import numpy as np
 import shapely
 from scipy.spatial.transform import Rotation
-from .scene import write_json
-from .convert import bounds, box, export
+
 from .audit import audit
+from .convert import approximation_counts, bounds, box, export
+from .scene import write_json
+from .verification import USD_SOURCE_MODES
 
 
-def simplify(shapes):
+def simplify(shapes, *, protected=()):
     groups = defaultdict(list)
     result = []
     for g in shapes:
-        if g["kind"] != "box":
+        if g["kind"] != "box" or g["id"] in protected:
             result.append(g)
             continue
         rot = Rotation.from_quat(np.roll(g["quat"], -1)).as_matrix()
@@ -115,18 +118,33 @@ def merge_model(src, out):
         raise ValueError("input audit failed")
     gs = json.loads((src / "shapes.json").read_text())
     report = json.loads((src / "report.json").read_text())
-    reduced, changes = simplify(gs)
+    meshes = None
+    protected = {g["id"] for g in gs if g.get("frozen_from")}
+    if report.get("usd_mesh") in USD_SOURCE_MODES:
+        meshes = json.loads((src / "usd_meshes.json").read_text())
+        protected.update(key for g in meshes for key in g["replaces"])
+        for row in report["usd_source"].get("box_sources", []):
+            protected.update(row["ids"])
+    reduced, changes = simplify(gs, protected=protected)
+    lookup = {i: change["output"] for change in changes for i in change["inputs"]}
+    for row in report.get("collision_decisions", []):
+        ids = row.get("ids", [])
+        if any(i in lookup for i in ids):
+            row.update(
+                before_merge=ids, ids=list(dict.fromkeys(lookup.get(i, i) for i in ids))
+            )
     report.update(
         before_shapes=len(gs),
         merge_source=str(src),
         merge_history=changes,
         exported_shapes=len(reduced),
         exported_types=dict(Counter(g["kind"] for g in reduced)),
-        approximations=dict(
-            Counter(g["approximation"] for g in reduced if "approximation" in g)
-        ),
+        approximations=approximation_counts(reduced, report.get("mode")),
     )
-    export(reduced, out, report)
+    export(reduced, out, report, source_meshes=meshes)
+    # The region index addresses the source snapshot, independent of proxy IDs.
+    if (src / "areas.json").exists():
+        write_json(out / "areas.json", json.loads((src / "areas.json").read_text()))
     check = audit(out)
     write_json(out / "audit.json", check)
     if not check["serialization_ok"]:

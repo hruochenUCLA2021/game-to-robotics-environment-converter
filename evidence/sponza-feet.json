@@ -1,0 +1,106 @@
+{
+  "order": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+  ],
+  "scope": "Per-foot clearance from the known flat plane. Flight above 5 mm, lift onset above 10 mm after dipping under 5 mm. Exclude the first 2 s and final 0.35 s.",
+  "actors": [
+    {
+      "name": "eppl-v6",
+      "poses": 1075,
+      "hz": 50,
+      "cruise_samples": 957,
+      "above5_all": 0,
+      "lift_count": [
+        64,
+        63,
+        63,
+        64
+      ],
+      "near_floor_ratio": [
+        0.6677,
+        0.5987,
+        0.5987,
+        0.4775
+      ],
+      "p96_mm": [
+        18.86,
+        46.3,
+        34.49,
+        38.98
+      ],
+      "mean_foot_center_speed_lower_4mm": [
+        0.26654803881923933,
+        0.1482220293247061,
+        0.11475659470086802,
+        0.09672586579998044
+      ]
+    },
+    {
+      "name": "himloco",
+      "poses": 19345,
+      "hz": 200,
+      "cruise_samples": 18874,
+      "above5_all": 0,
+      "lift_count": [
+        169,
+        169,
+        162,
+        21
+      ],
+      "near_floor_ratio": [
+        0.5153,
+        0.6209,
+        0.7679,
+        0.9403
+      ],
+      "p96_mm": [
+        80.38,
+        92.93,
+        27.09,
+        5.37
+      ],
+      "mean_foot_center_speed_lower_4mm": [
+        0.10819637780483228,
+        0.12604228726173522,
+        0.12908493866651852,
+        0.5989057495044832
+      ]
+    },
+    {
+      "name": "symmetry",
+      "poses": 19905,
+      "hz": 200,
+      "cruise_samples": 19434,
+      "above5_all": 0,
+      "lift_count": [
+        163,
+        162,
+        162,
+        163
+      ],
+      "near_floor_ratio": [
+        0.698,
+        0.6928,
+        0.7223,
+        0.7185
+      ],
+      "p96_mm": [
+        53.01,
+        53.96,
+        37.9,
+        39.33
+      ],
+      "mean_foot_center_speed_lower_4mm": [
+        0.09824370996365545,
+        0.10305853469459736,
+        0.10753661438562913,
+        0.12897489753570837
+      ],
+      "cam_step_m": 0.02788588850455001,
+      "duration_s": 99.52
+    }
+  ]
+}

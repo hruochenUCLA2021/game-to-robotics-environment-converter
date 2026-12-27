@@ -1,0 +1,13 @@
+scene,variant,sample,n,reached,reached_without_flags,downward_trials,opposed_trials,high_trials,peak_normal_n,median_elapsed_s,min_base_m,max_cross_m,downward_steps,opposed_steps,steps_over_10BW
+islands,thin,development,100,86,0,100,0,0,185.02834668445195,25.24,0.1999,0.2833,160586,0,0
+islands,thin,additional,100,89,0,100,0,0,184.90546892297203,25.23,0.2031,0.2858,153520,0,0
+islands,vertical_initial,development,100,100,97,0,3,3,285694.6766516998,23.86,0.2805,0.1194,0,3544,3552
+islands,vertical_initial,additional,100,100,98,0,2,2,285681.4033482442,23.88,0.2821,0.1244,0,2217,2229
+islands,vertical_matched,development,100,100,97,0,3,3,285799.01169043966,23.86,0.2896,0.1731,0,2758,2765
+islands,vertical_matched,additional,100,100,99,0,1,1,285517.51577224705,23.88,0.282,0.1244,0,1307,1310
+islands,sloped,development,100,100,100,0,0,0,202.5391409867004,23.86,0.2958,0.1194,0,0,0
+islands,sloped,additional,100,100,100,0,0,0,205.86526058954226,23.86,0.296,0.1244,0,0,0
+rooms,original_box,development,10,10,9,0,1,1,285516.58059176046,86.27,0.2817,0.1194,0,1289,1289
+rooms,original_box,additional,30,30,25,0,5,5,285601.2248591944,86.26,0.2813,0.1126,0,4912,4912
+rooms,internal_shoulders,development,10,10,10,0,0,0,191.43565222523463,86.26,0.2961,0.1194,0,0,0
+rooms,internal_shoulders,additional,30,30,30,0,0,0,201.19880953701312,86.24,0.2961,0.1126,0,0,0

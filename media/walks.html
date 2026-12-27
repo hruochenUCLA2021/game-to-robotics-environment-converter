@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Go2 walks · Game-to-Robotics Environment Converter</title>
+<style>
+  *{box-sizing:border-box}
+  :root{color-scheme:dark;--bg:#0e1311;--panel:#18201d;--line:#34413a;--mint:#86e8be;--paper:#f4f8f5;--soft:#b4c4bc}
+  body{margin:auto;max-width:1290px;padding:24px clamp(14px,4vw,54px) 32px;background:var(--bg);color:var(--paper);font:16px/1.55 system-ui,sans-serif}
+  header,nav,.controls,.meta,.group{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header,.controls,.meta{justify-content:space-between}
+  header{padding-bottom:18px;border-bottom:1px solid var(--line)}
+  header span{font-weight:650;letter-spacing:-.02em}
+  button,select{font:inherit;color:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:var(--panel);padding:7px 14px}
+  button:hover,select:hover{border-color:var(--mint)}
+  button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:var(--bg)}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,video:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+  .meta{align-items:flex-end;margin:20px 0 14px}
+  #backend{margin:0;color:var(--mint);font:600 13px/1.4 ui-monospace,monospace}
+  h1{font-weight:630;font-size:clamp(26px,3.2vw,42px);letter-spacing:-.04em;line-height:1.21;margin:6px 0 0}
+  #facts,#clock{font:14px/1.5 ui-monospace,monospace;color:var(--soft)}
+  .player{border-radius:12px;overflow:hidden;background:var(--panel)}
+  video{display:block;width:100%;max-height:68vh;aspect-ratio:16/9;object-fit:contain;background:#060907}
+  .controls{padding:13px 16px;font-size:14px}
+  .group{gap:8px}
+  label{white-space:nowrap}
+  input{accent-color:var(--mint)}
+  #caption,footer{color:var(--soft)}
+  #caption{max-width:90ch;margin:16px 0}
+  footer{border-top:1px solid var(--line);padding-top:14px;font-size:14px}
+  a{color:var(--mint);text-underline-offset:3px}
+  #problem{color:#ffca9b}
+  @media(max-width:600px){body{padding-top:16px;font-size:14px}header{gap:15px}.controls{padding:12px}.group{gap:6px}button,select{padding:7px 10px}.meta{gap:6px}#clock,#facts{font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+  <span>Game-to-Robotics Environment Converter</span>
+  <nav aria-label="Choose a walk">
+    <button type="button" data-film="cdmx" aria-pressed="true">CDMX Eagle</button>
+    <button type="button" data-film="sponza" aria-pressed="false">Sponza</button>
+  </nav>
+</header>
+<main>
+  <div class="meta">
+    <div><p id="backend"></p><h1 id="title"></h1></div>
+    <span id="facts"></span>
+  </div>
+  <section class="player" aria-label="Full resolution playback">
+    <video id="walk" src="go2-cdmx.mp4" controls loop autoplay muted playsinline aria-label="Go2 canal walk"></video>
+    <div class="controls">
+      <div class="group">
+        <button type="button" id="previous" aria-label="Previous frame">−1 frame</button>
+        <button type="button" id="next" aria-label="Next frame">+1 frame</button>
+        <select aria-label="Playback speed" id="speed">
+          <option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option>
+        </select>
+      </div>
+      <output id="clock" aria-live="off"></output>
+      <div class="group">
+        <button type="button" id="cue"></button>
+        <label><input type="checkbox" id="loop" checked> Loop</label>
+      </div>
+    </div>
+  </section>
+  <p id="problem" role="alert" hidden>Keep both MP4 files next to this HTML file and open it in an H.264-compatible browser.</p>
+  <p id="caption"></p>
+</main>
+<footer>
+  Recorded at 50 fps from continuous simulated trials using the same pretrained Go2 policy.
+  Open the <a href="go2-cdmx.mp4">canal MP4</a> or the <a href="go2-sponza-symmetry.mp4">courtyard MP4</a> directly.
+</footer>
+<script>
+"use strict";
+const films = {
+  cdmx: {
+    file: "go2-cdmx.mp4", name: "Along the canal", frames: 3967,
+    backend: "Isaac Sim 5.1 · CPU PhysX / WebGPU", facts: "58.8 m route · 1:19.34",
+    cue: "Side view", sample: 1019,
+    caption: "The original CDMX Eagle renderer follows the robot along a 58.8 m section of paving. Select Side view and step through the alternating diagonal contacts."
+  },
+  sponza: {
+    file: "go2-sponza-symmetry.mp4", name: "Through the arcades", frames: 4976,
+    backend: "MuJoCo 3.9 / Godot 4.7", facts: "61.64 m travelled · 1:39.52",
+    cue: "Courtyard turn", sample: 3761,
+    caption: "Go2 turns around the pillars, crosses both arcades and returns along the centre aisle. The steering controller follows a prescribed curve using the simulated body pose."
+  }
+};
+const el = id => document.getElementById(id);
+const video = el("walk");
+const buttons = document.querySelectorAll("[data-film]");
+let film;
+function showTime() {
+  const current = Math.min(film.frames - 1, Math.floor(video.currentTime * 50 + 0.00001));
+  el("clock").textContent = (current / 50).toFixed(2) + " s  ·  Frame " + (current + 1) + " / " + film.frames;
+}
+function choose() {
+  const key = location.hash === "#sponza" ? "sponza" : "cdmx";
+  film = films[key];
+  for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.film === key));
+  el("problem").hidden = true;
+  el("title").textContent = film.name;
+  for (const field of ["facts", "backend", "cue", "caption"]) el(field).textContent = film[field];
+  video.setAttribute("aria-label", "Go2 · " + film.name);
+  if (video.getAttribute("src") !== film.file) video.src = film.file;
+  video.loop = el("loop").checked;
+  video.defaultPlaybackRate = video.playbackRate = Number(el("speed").value);
+  showTime();
+  video.play().catch(error => {
+    if (!["AbortError", "NotAllowedError"].includes(error.name)) el("problem").hidden = false;
+  });
+}
+function seek(frame) {
+  if (video.readyState < 1) return;
+  video.pause();
+  video.currentTime = (Math.max(0, Math.min(film.frames-1, frame)) + .01) / 50;
+  showTime();
+}
+for (const button of buttons) button.onclick = () => { location.hash = button.dataset.film; };
+el("previous").onclick = () => seek(Math.floor(video.currentTime * 50 + .00001) - 1);
+el("next").onclick = () => seek(Math.floor(video.currentTime * 50 + .00001) + 1);
+el("cue").onclick = () => seek(film.sample);
+el("speed").onchange = event => { video.defaultPlaybackRate = video.playbackRate = Number(event.target.value); };
+el("loop").onchange = event => { video.loop = event.target.checked; };
+video.addEventListener("error", () => { el("problem").hidden = false; });
+video.addEventListener("timeupdate", showTime);
+video.addEventListener("seeked", showTime);
+video.addEventListener("pause", showTime);
+window.addEventListener("hashchange", choose);
+choose();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[sub_resource type="ConcavePolygonShape3D" id="Panel"]
+data = PackedVector3Array(0, -1, -1, 0, -1, 1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, 1, -1)
+backface_collision = true
+
+[node name="Sensors" type="Node3D"]
+
+[node name="Panel" type="Area3D" parent="."]
+position = Vector3(0.75, 0.4, 0.25)
+collision_layer = 0
+collision_mask = 4
+
+[node name="Sensor" type="CollisionShape3D" parent="Panel"]
+shape = SubResource("Panel")

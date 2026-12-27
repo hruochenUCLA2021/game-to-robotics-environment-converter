@@ -1,11 +1,16 @@
 """Read detached Godot snapshots in metres. Store output in right-handed Z up."""
 
-from pathlib import Path
 import json
+from pathlib import Path
+
 import numpy as np
 import trimesh
 
 C = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]])
+
+
+class NoVisibleGeometry(ValueError):
+    """No renderable triangles survived the requested selection."""
 
 
 def pose(node):
@@ -47,13 +52,36 @@ class Snapshot:
             -1, cols
         )
 
-    def visible(self, bounds=None):
+    def visible(self, bounds=None, *, exclude=(), overlays=None):
         for node in self.doc["visuals"]:
-            if not node["visible"]:
+            if not node["visible"] or node["path"] in exclude:
                 continue
             a, t = pose(node)
             for part in self.doc["meshes"][node["mesh"]]["surfaces"]:
-                v = self.read(part["v"]) @ a.T + t
+                override = node.get("surface_materials", {}).get(
+                    str(part.get("surface"))
+                )
+                if override is not None:
+                    # A replacement material must not inherit the original texture.
+                    part = {
+                        key: part[key]
+                        for key in ("surface", "v", "f", "uv")
+                        if key in part
+                    }
+                    part.update(override)
+                overlay = (overlays or {}).get((node["path"], part.get("surface")))
+                if overlay is not None:
+                    # Render-only UV seams. Physics and route checks always
+                    # read the original snapshot without optional overlays.
+                    part = dict(
+                        surface=part["surface"],
+                        texture=overlay["texture"],
+                        rgba=[1.0, 1.0, 1.0, 1.0],
+                        uv2=overlay["uv"],
+                    )
+                    v = overlay["vertices"] @ a.T + t
+                else:
+                    v = self.read(part["v"]) @ a.T + t
                 if not len(v):
                     continue
                 if bounds is not None and (
@@ -61,7 +89,9 @@ class Snapshot:
                 ):
                     continue
                 f = (
-                    self.read(part["f"], 3, "<i4")
+                    overlay["faces"]
+                    if overlay is not None
+                    else self.read(part["f"], 3, "<i4")
                     if "f" in part
                     else np.arange(len(v)).reshape(-1, 3)
                 )
@@ -75,17 +105,17 @@ class Snapshot:
                 if len(f):
                     yield node, part, v, f
 
-    def visual_mesh(self, bounds=None):
+    def visual_mesh(self, bounds=None, *, exclude=()):
         vs, fs, ends, names = [], [], [], []
         total = 0
-        for node, part, v, f in self.visible(bounds):
+        for node, part, v, f in self.visible(bounds, exclude=exclude):
             vs.append(v)
             fs.append(f + total)
             total += len(v)
             ends.append(len(f))
             names.append(node["path"])
         if not vs:
-            raise ValueError("No visible geometry")
+            raise NoVisibleGeometry("No visible geometry")
         return (
             trimesh.Trimesh(np.vstack(vs), np.vstack(fs), process=False),
             np.cumsum(ends),

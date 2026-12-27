@@ -1,6 +1,6 @@
 # Earlier straight walk in Sponza
 
-[Current 96.72 s tour](README.md) · [Earlier 1080p walk](go2-sponza.mp4) · [Looping preview](go2-sponza.webp) · [1,075 motion samples](../evidence/sponza-go2.csv) · [Run metadata](../evidence/sponza-go2.json) · [All 20 trials](../evidence/sponza-runs.csv)
+[Current films](README.md) · [Archived 96.72 s tour](README.md#archived-sponza-tour) · [Earlier 1080p walk](go2-sponza.mp4) · [Looping preview](go2-sponza.webp) · [1,075 motion samples](../evidence/sponza-go2.csv) · [Run metadata](../evidence/sponza-go2.json) · [All 20 trials](../evidence/sponza-runs.csv)
 
 The quadruped follows a 15.64 m straight line in MuJoCo 3.9.0. Godot 4.7 renders the recorded motion inside Sponza. Physics runs at 200 Hz, and an existing flat-ground reinforcement learning policy updates 12 joint targets at 50 Hz. An outer loop uses simulated heading and cross-track error. The cameras and contact shading are for presentation. The controller does not see these images.
 

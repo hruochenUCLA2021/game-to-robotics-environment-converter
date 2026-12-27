@@ -1,14 +1,15 @@
-"""MuJoCo trials. Robot articulation from MuJoCo Menagerie, policy from Isaac Lab."""
+"""MuJoCo trials. Robot articulation from MuJoCo Menagerie, selectable pinned locomotion policies."""
 
 from pathlib import Path
 import xml.etree.ElementTree as ET
 import numpy as np
 import mujoco as mj
 from scipy.spatial.transform import Rotation
-from grec.go2 import Policy, torque, Q0, NAMES, DT, ROOT
+from grec.go2 import torque, NAMES, DT, ROOT
+from grec.locomotion import DEFAULT_POLICY, create_policy
 
 
-def robot_model(world=None, step=DT, stock=False):
+def robot_model(world=None, step=DT, stock=False, *, sky=False):
     src = ROOT / "references/repos/mujoco_menagerie/unitree_go2"
     xml = ET.parse(src / "go2.xml").getroot()
     xml.find("compiler").set("meshdir", str(src / "assets"))
@@ -42,11 +43,23 @@ def robot_model(world=None, step=DT, stock=False):
             size="0 0 .1",
             friction=".8 .005 .0001",
         )
+    if sky and xml.find(".//texture[@type='skybox']") is None:
+        ET.SubElement(
+            xml.find("asset"),
+            "texture",
+            type="skybox",
+            builtin="gradient",
+            rgb1="0.26 0.51 0.76",
+            rgb2="0.88 0.91 0.92",
+            width="512",
+            height="3072",
+        )
     return mj.MjModel.from_xml_string(ET.tostring(xml, encoding="unicode"))
 
 
 class MJRunner:
-    def __init__(self, m):
+    def __init__(self, m, policy_name=DEFAULT_POLICY):
+        self.policy_name = policy_name
         self.m = m
         self.d = mj.MjData(m)
         self.jid = np.array([m.joint(n).id for n in NAMES])
@@ -62,9 +75,9 @@ class MJRunner:
         mj.mj_resetData(m, d)
         d.qpos[:3] = p
         d.qpos[3:7] = [np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)]
-        d.qpos[self.qid] = Q0
+        self.policy = create_policy(self.policy_name)
+        d.qpos[self.qid] = self.policy.q
         mj.mj_forward(m, d)
-        self.policy = Policy()
 
     def state(self):
         d = self.d
@@ -97,7 +110,9 @@ class MJRunner:
         R = Rotation.from_quat(np.roll(r, -1)).as_matrix()
         target = self.policy.update(R.T @ v, w, -R[2], cmd, q, dq)
         for _ in range(self.step_count):
-            d.ctrl[self.act] = torque(target, d.qpos[self.qid], d.qvel[self.vid])
+            d.ctrl[self.act] = torque(
+                target, d.qpos[self.qid], d.qvel[self.vid], *self.policy.gains
+            )
             mj.mj_step(m, d)
             if self.monitor is not None:
                 self.monitor.record()

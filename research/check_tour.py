@@ -50,8 +50,8 @@ def probes(qpos):
     return np.array(steps).reshape(-1, 3), np.array(body)
 
 
-def check(world, source):
-    with np.load(RECORDING, allow_pickle=False) as data:
+def check(world, source, recording=RECORDING):
+    with np.load(recording, allow_pickle=False) as data:
         trace, poses, camera = (data[k] for k in ("trace", "qpos", "camera"))
     validate(trace, poses, camera)
     points, body = probes(poses)

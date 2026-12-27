@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxShape3D" id="Deck"]
+size = Vector3(10,0.4,3)
+
+[sub_resource type="BoxShape3D" id="Wall"]
+size = Vector3(0.2,1.3,3)
+
+[node name="Physics" type="Node3D"]
+
+[node name="Slab" type="StaticBody3D" parent="."]
+
+[node name="Solid" type="CollisionShape3D" parent="Slab"]
+position = Vector3(0,1.8,0)
+shape = SubResource("Deck")
+
+[node name="Stop" type="CollisionShape3D" parent="Slab"]
+position = Vector3(1,2.65,0)
+shape = SubResource("Wall")
+
+[node name="Target" type="Area3D" parent="."]
+
+[node name="Marker" type="CollisionShape3D" parent="Target"]
+position = Vector3(-2,2.65,0)
+shape = SubResource("Wall")

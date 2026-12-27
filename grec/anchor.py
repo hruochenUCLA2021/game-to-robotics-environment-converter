@@ -4,25 +4,29 @@ Opt-in floor correction adds boxes only on a connected, horizontal visual sheet 
 unbroken, lower physical floor. It never fills areas with missing support.
 """
 
-import argparse, json
-from pathlib import Path
+import argparse
+import json
 from collections import Counter
-import numpy as np
+from pathlib import Path
+
 import mujoco as mj
+import numpy as np
 from scipy.ndimage import distance_transform_edt, label, map_coordinates
+
+from .areas import trigger_visuals
 from .audit import audit
-from .convert import box, export
-from .scene import Snapshot, pose, raycast, write_json
 from .clearance import envelope
-from .support import rectangles
+from .convert import box, export
 from .route import check_flat
+from .scene import NoVisibleGeometry, Snapshot, pose, raycast, write_json
+from .support import RouteUnavailable, rectangles
 
 
 def through_spawn(mask, step, center, limit=16.0, margin=0.6):
     """Longest straight segment through the center cell, clipped equally at both ends."""
     clear = distance_transform_edt(np.pad(mask, 1))[1:-1, 1:-1] * step
     if clear[center, center] < margin:
-        raise ValueError("No spawn clearance for this robot")
+        raise RouteUnavailable("No spawn clearance for this robot")
     t = np.arange(-center, center + 1)
     candidates = []
     for deg in range(0, 180, 3):
@@ -46,7 +50,7 @@ def through_spawn(mask, step, center, limit=16.0, margin=0.6):
             )
         )
     if not candidates:
-        raise ValueError("No eligible segment through the spawn")
+        raise RouteUnavailable("No eligible segment through the spawn")
     length, quality, deg, t0 = max(candidates)
     return length, deg, t0, clear
 
@@ -61,30 +65,62 @@ def collision_heights(path, starts):
     return np.where(dist < 0, np.nan, starts[:, 2] - dist)
 
 
-def plan(source, model, out, repair=False, *, radius=10.0, step=0.05):
+def select_actor(s, actor_path):
+    actors = [
+        n
+        for n in s.doc["nodes"]
+        if n["type"] == "CharacterBody3D"
+        and (not actor_path or n["path"] == actor_path)
+    ]
+    if len(actors) != 1:
+        raise RouteUnavailable(
+            "Select one CharacterBody3D with --spawn-route NODE_PATH or specify --route."
+        )
+    return actors[0]
+
+
+def propose_at_spawn(
+    source,
+    model,
+    out,
+    repair=False,
+    *,
+    radius=10.0,
+    step=0.05,
+    actor_path=None,
+    roi=None,
+):
     if not 1.0 <= radius <= 30.0 or not 0.02 <= step <= 0.2:
         raise ValueError("Invalid region")
     out = Path(out)
     model = Path(model)
     out.mkdir(parents=True, exist_ok=True)
     s = Snapshot(source)
-    actors = [n for n in s.doc["nodes"] if n["type"] == "CharacterBody3D"]
-    if len(actors) != 1:
-        raise ValueError("Requires exactly one unambiguous character in this version")
-    actor = actors[0]
+    actor = select_actor(s, actor_path)
     origin = pose(actor)[1]
     # The source CharacterBody disappears when the robot replaces it.
     s.doc["visuals"] = [
         n for n in s.doc["visuals"] if not n["path"].startswith(actor["path"] + "/")
     ]
-    mesh, ends, names = s.visual_mesh(
-        (origin - [radius + 1, radius + 1, 5], origin + [radius + 1, radius + 1, 1.0])
-    )
+    try:
+        mesh, ends, names = s.visual_mesh(
+            (
+                origin - [radius + 1, radius + 1, 5],
+                origin + [radius + 1, radius + 1, 1.0],
+            ),
+            exclude=trigger_visuals(s),
+        )
+    except NoVisibleGeometry as exc:
+        raise RouteUnavailable("No visible geometry near the spawn") from exc
     seed = origin + [0.0, 0.0, 0.35]
     dist, hit = raycast(mesh, seed[None, :], [0.0, 0.0, -1.0])
     h = float(seed[2] - dist[0])
-    if not np.isfinite(h) or abs(h - origin[2]) > 4:
-        raise ValueError("No visible support below spawn")
+    if (
+        not np.isfinite(h)
+        or abs(h - origin[2]) > 4
+        or mesh.face_normals[hit[0], 2] <= 0.997
+    ):
+        raise RouteUnavailable("No upward, level visual support below spawn")
     count = int(round(radius / step))
     t = np.arange(-count, count + 1) * step
     X, Y = np.meshgrid(origin[0] + t, origin[1] + t)
@@ -94,7 +130,7 @@ def plan(source, model, out, repair=False, *, radius=10.0, step=0.05):
     phys = collision_heights(model, starts).reshape(X.shape)
     delta = h - phys[count, count]
     if not np.isfinite(delta):
-        raise ValueError("No physical support at spawn")
+        raise RouteUnavailable("No physical support at spawn")
     geometry = json.loads((model / "shapes.json").read_text())
     report = json.loads((model / "report.json").read_text())
     blocked, _ = envelope(X, Y, np.full(X.shape, h), geometry)
@@ -120,10 +156,19 @@ def plan(source, model, out, repair=False, *, radius=10.0, step=0.05):
     )
     write_json(out / "anchor.json", info)
     valid = ~blocked & (abs(visual - h) < 0.03)
+    if roi is not None:
+        valid &= (
+            (X >= roi[0, 0])
+            & (X <= roi[1, 0])
+            & (Y >= roi[0, 1])
+            & (Y <= roi[1, 1])
+            & (h >= roi[0, 2])
+            & (h <= roi[1, 2])
+        )
     model_for_check = model
     if abs(delta) > 0.03:
         if not repair:
-            raise ValueError(
+            raise RouteUnavailable(
                 "Visual and physical support differ by more than 3 cm at spawn"
             )
         if not 0.03 < delta < 0.10 or patch.sum() * step**2 < 1.0:
@@ -196,6 +241,14 @@ def plan(source, model, out, repair=False, *, radius=10.0, step=0.05):
         clear=clear,
         overlay=patch if info["added_boxes"] else np.zeros_like(valid),
     )
+    return s, model_for_check, info
+
+
+def plan(source, model, out, repair=False, *, radius=10.0, step=0.05):
+    s, model_for_check, info = propose_at_spawn(
+        source, model, out, repair, radius=radius, step=step
+    )
+    route = info["candidate"]
     check = check_flat(s, model_for_check, route, out)
     print("GREC_ANCHOR", info["actor"], info["offset_mm"], route, check["eligible"])
     if not check["eligible"]:

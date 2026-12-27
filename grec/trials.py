@@ -1,6 +1,8 @@
 """Identical task definition for MuJoCo and Isaac Sim. No teleport or policy updates mid-trial."""
 
 from .go2 import DT, DECIMATION
+from .locomotion import LABELS
+from .gait import loads
 from pathlib import Path
 import numpy as np
 import json, time, math
@@ -12,6 +14,8 @@ ROUTES = {
     "center": (0.0, -91.45, -6.4, 5.0, 16.0),
 }
 PROFILES = {}
+START_LATERAL_M = 0.12
+START_HEIGHT_M = 0.34
 
 
 def load_route(name, src):
@@ -36,22 +40,75 @@ def basis(r):
     )
 
 
-def initial(route, index):
+def initial(route, index, *, first_seed=1701):
     x, y, z, angle, goal = ROUTES[route]
     yaw = np.deg2rad(angle)
     u = np.array([np.cos(yaw), np.sin(yaw)])
     v = np.array([-u[1], u[0]])
-    rng = np.random.default_rng(1701 + index)
-    offset, dyaw = rng.uniform(-0.12, 0.12), rng.uniform(-0.045, 0.045)
-    return np.r_[np.array([x, y]) + offset * v, z + 0.34], yaw + dyaw, u, v
+    rng = np.random.default_rng(first_seed + index)
+    offset = rng.uniform(-START_LATERAL_M, START_LATERAL_M)
+    dyaw = rng.uniform(-0.045, 0.045)
+    return np.r_[np.array([x, y]) + offset * v, z + START_HEIGHT_M], yaw + dyaw, u, v
 
 
-def run(sim, route, num, out, backend, resume=False):
+def contact_screen(trials):
+    """Keep arrivals independent from the three MuJoCo foot-contact checks."""
+    fields = ("downward_steps", "opposed_steps", "steps_over_10BW")
+    complete = [
+        row
+        for row in trials
+        if all(key in (row.get("diagnostic") or {}) for key in fields)
+    ]
+    counts = {
+        key: sum(row["diagnostic"][key] > 0 for row in complete) for key in fields
+    }
+    flagged = [
+        row["seed"] for row in complete if any(row["diagnostic"][key] for key in fields)
+    ]
+    return dict(
+        measured=len(complete),
+        unmeasured=len(trials) - len(complete),
+        trials_with=counts if complete else None,
+        review_seeds=flagged if complete else None,
+        reached_without_flags=sum(
+            row["status"] == "reached" and not any(row["diagnostic"][k] for k in fields)
+            for row in complete
+        )
+        if complete
+        else None,
+        scope="Step-level foot contact checks. Missing diagnostics are unmeasured. A flag requires review and does not change arrival status.",
+    )
+
+
+def guidance(policy_name, speed, t, side, heading, last):
+    """Same straight route for all policies. Preserve the original EPPL command law."""
+    if policy_name in ("himloco", "ferbin", "symmetry"):
+        u = np.clip((t - 0.2) / 1.25, 0.0, 1.0)
+        cmd = np.array(
+            [
+                speed * u * u * (3 - 2 * u),
+                np.clip(-0.65 * side, -0.2, 0.2),
+                np.clip(-2.0 * heading - 0.2 * side, -0.5, 0.5),
+            ]
+        )
+        return last + 0.2 * (cmd - last)
+    return np.array(
+        [
+            speed,
+            np.clip(-0.48 * side, -0.25, 0.25),
+            np.clip(-1.6 * heading - 0.12 * side, -0.5, 0.5),
+        ]
+    )
+
+
+def run(sim, route, num, out, backend, resume=False, *, first_seed=1701, speed=0.78):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     x, y, z, angle, goal = ROUTES[route]
     trials = []
     measure_contacts = getattr(sim, "measure_contacts", True)
+    policy_id = getattr(sim, "policy_name", "unspecified")
+    policy_label = LABELS.get(policy_id, policy_id)
     dt = float(sim.m.opt.timestep) if hasattr(sim, "m") else DT
     if resume and (out / "summary.json").exists():
         rec = json.loads((out / "summary.json").read_text())
@@ -60,20 +117,31 @@ def run(sim, route, num, out, backend, resume=False):
             and rec["route"] == route
             and rec["route_params"] == list(ROUTES[route])
         )
-        assert rec["dt"] == dt and rec["policy"] == "flat_policy_v5"
+        if (
+            rec["dt"] != dt
+            or rec["policy"] != policy_label
+            or rec.get("speed_mps", 0.78) != speed
+        ):
+            raise ValueError(
+                "Cannot mix policy, command speed or timestep across a resumed trial set"
+            )
         assert rec.get("contact_sampling", True) == measure_contacts
         trials = rec["trials"]
         for t, row in enumerate(trials):
-            assert row["seed"] == 1701 + t and (out / f"trial_{t:02}.csv").is_file()
+            assert (
+                row["seed"] == first_seed + t and (out / f"trial_{t:02}.csv").is_file()
+            )
     for k in range(len(trials), num):
-        p0, yaw, u, v = initial(route, k)
+        p0, yaw, u, v = initial(route, k, first_seed=first_seed)
         sim.reset(p0.copy(), yaw)
         if getattr(sim, "monitor", None) is not None:
             sim.monitor.reset()
         trace = []
         status = "timeout"
         tstart = time.perf_counter()
-        for i in range(int((goal / 0.4 + 3.0) / (DT * DECIMATION))):
+        cmd = np.zeros(3)
+        min_speed = min(0.4, speed * 0.65)
+        for i in range(int((goal / min_speed + 3.0) / (DT * DECIMATION))):
             pos, r, *rest = sim.state()
             rot = basis(r)
             heading = math.atan2(rot[1, 0], rot[0, 0]) - math.radians(angle)
@@ -84,13 +152,7 @@ def run(sim, route, num, out, backend, resume=False):
             # Ground height is used only to detect falls, never as an observation.
             ground = np.interp(along, *PROFILES[route]) if route in PROFILES else z
             h = pos[2] - ground
-            cmd = np.array(
-                [
-                    0.78,
-                    float(np.clip(-0.48 * side, -0.25, 0.25)),
-                    float(np.clip(-1.6 * heading - 0.12 * side, -0.5, 0.5)),
-                ]
-            )
+            cmd = guidance(policy_id, speed, i * DT * DECIMATION, side, heading, cmd)
             if not measure_contacts:
                 force = np.empty(0)
             elif i == 0:
@@ -127,7 +189,7 @@ def run(sim, route, num, out, backend, resume=False):
         )
         info = dict(
             trial=k,
-            seed=k + 1701,
+            seed=k + first_seed,
             status=status,
             elapsed_s=round(a[-1, 0], 3),
             along_m=round(a[-1, 8], 4),
@@ -141,6 +203,11 @@ def run(sim, route, num, out, backend, resume=False):
             if measure_contacts
             else None,
         )
+        info["gait"] = (
+            loads(a[:, 0], a[:, 14:18] if measure_contacts else None)
+            if status != "invalid"
+            else {"measured": False, "reason": "invalid"}
+        )
         if getattr(sim, "monitor", None) is not None:
             info["diagnostic"] = sim.monitor.summary()
         print("GREC_TRIAL", backend, route, json.dumps(info), flush=True)
@@ -151,10 +218,14 @@ def run(sim, route, num, out, backend, resume=False):
                     backend=backend,
                     route=route,
                     route_params=ROUTES[route],
-                    policy="flat_policy_v5",
+                    policy=policy_label,
+                    policy_id=policy_id,
+                    speed_mps=speed,
                     dt=dt,
                     control_hz=50,
                     contact_sampling=measure_contacts,
+                    gait_window_s=[2.0, -0.35],
+                    contact_screen=contact_screen(trials),
                     trials=trials,
                 ),
                 indent=2,

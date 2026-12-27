@@ -17,7 +17,7 @@ def heightfield(x, y, elev):
         ):
             raise ValueError("irregular heightfield axis")
     lo = float(elev.min())
-    amplitude = max(float(np.ptp(elev)), 0.001)
+    amplitude = float(np.ptp(elev)) or 0.001
     return dict(
         kind="hfield",
         pos=[float((x[0] + x[-1]) / 2), float((y[0] + y[-1]) / 2), lo],
@@ -74,3 +74,101 @@ def mesh(g):
         ]
     )
     return v, f
+
+
+def _regular_axis(values):
+    """Group nearly coincident coordinates without moving a sample over 6 mm."""
+    tol = 0.006
+    order = np.argsort(values)
+    labels = np.empty(len(values), int)
+    labels[order] = np.r_[0, np.cumsum(np.diff(values[order]) > 2 * tol)]
+    n = labels.max() + 1
+    if n < 3:
+        return None
+    a, b = (np.median(values[labels == k]) for k in (0, n - 1))
+    axis = np.linspace(a, b, n)
+    if np.max(abs(values - axis[labels])) > min(tol, 0.05 * (axis[1] - axis[0])):
+        return None
+    return axis, labels
+
+
+def patch_tiles(part):
+    """Reconstruct gently sloping indexed sheets after sub-centimetre XY drift.
+
+    Admit at most one sample at each lattice point. Both triangle orientations
+    and the occupancy of every cell must be recoverable from the source indices.
+    Empty cells remain empty. A single authored triangle gets a thin prism.
+    """
+    if len(part.faces) < 32 or part.is_watertight:
+        return None
+    n = part.face_normals[:, 2]
+    if not ((n > 0.98).all() or (n < -0.98).all()):
+        return None
+    x = _regular_axis(part.vertices[:, 0])
+    y = _regular_axis(part.vertices[:, 1])
+    if x is None or y is None:
+        return None
+    xs, ix = x
+    ys, iy = y
+    nx, ny = len(xs), len(ys)
+    if nx * ny > 2_000_000 or len(np.unique(iy * nx + ix)) != len(ix):
+        return None
+    fx, fy = ix[part.faces], iy[part.faces]
+    if not ((np.ptp(fx, axis=1) == 1) & (np.ptp(fy, axis=1) == 1)).all():
+        return None
+    i, j = fx.min(axis=1), fy.min(axis=1)
+    # Corner IDs 0..3. A triangle identifies the only corner it omits.
+    omitted = 6 - ((fx - i[:, None]) + 2 * (fy - j[:, None])).sum(1)
+    if (omitted < 0).any() or (omitted > 3).any():
+        raise ValueError("invalid height triangle")
+    cell = j * (nx - 1) + i
+    if len(np.unique(cell * 4 + omitted)) != len(cell):
+        raise ValueError("duplicate height triangles")
+    flags = np.zeros((ny - 1, nx - 1), np.uint8)
+    np.bitwise_or.at(flags, (j, i), (1 << omitted).astype(np.uint8))
+    if not np.isin(flags, [0, 1, 2, 4, 8, 6, 9]).all():
+        raise ValueError("overlapping height triangles")
+    from .convert import hull
+    from .support import rectangles
+
+    z = np.full((ny, nx), np.nan)
+    z[iy, ix] = part.vertices[:, 2]
+    xy = np.column_stack([xs[ix], ys[iy]])
+    maximum = float(np.linalg.norm(xy - part.vertices[:, :2], axis=1).max() * 1000)
+    result = []
+    for pattern in (6, 9):
+        for a, b, c, d in rectangles(flags == pattern):
+            if len(result) >= 256:
+                raise ValueError("height patch exceeds tile budget")
+            grid = z[c : d + 1, a : b + 1]
+            if pattern == 6:
+                g = heightfield(xs[a : b + 1], ys[c : d + 1], grid)
+            else:
+                # A quarter turn changes the local diagonal in both backends.
+                g = heightfield(ys[c : d + 1], xs[a : b + 1], grid[:, ::-1].T)
+                g["pos"][:2] = [(xs[a] + xs[b]) / 2, (ys[c] + ys[d]) / 2]
+                g["quat"] = [2**-0.5, 0.0, 0.0, 2**-0.5]
+            g.update(
+                approximation="indexed_grid",
+                max_xy_shift_mm=maximum,
+                source_triangles=int(2 * (d - c) * (b - a)),
+            )
+            result.append(g)
+
+    isolated = np.flatnonzero(np.isin(flags[j, i], [1, 2, 4, 8]))
+    if len(result) + len(isolated) > 256:
+        raise ValueError("height patch exceeds tile budget")
+    snapped = np.column_stack([xy, part.vertices[:, 2]])
+    for k in isolated:
+        tri = snapped[part.faces[k]]
+        shift = np.array([0.0, 0.0, 0.002])
+        g = hull(np.vstack([tri - shift, tri + shift]))
+        g.update(
+            approximation="indexed_boundary_prism_4mm",
+            max_xy_shift_mm=maximum,
+            source_triangles=1,
+        )
+        result.append(g)
+    if sum(g["source_triangles"] for g in result) != len(part.faces):
+        raise ValueError("height patch coverage mismatch")
+    return result

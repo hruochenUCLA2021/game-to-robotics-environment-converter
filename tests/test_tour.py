@@ -78,15 +78,10 @@ def test_him_checkpoint_identity_checked_before_reading(tmp_path):
         read_him(path)
 
 
-def test_readmes_show_the_full_tour():
-    """The first image in each guide must cover the whole recorded walk."""
+def test_archived_sponza_recording_and_previews_match():
+    """Keep the original 96.72 s film and motion record aligned."""
     primary = "media/go2-sponza-full.avif"
     fallback = "media/go2-sponza-compact.webp"
-    for guide in ("README.md", "CONVERTER.zh.md"):
-        intro = (ROOT / guide).read_text(encoding="utf-8").split("\n## ", 1)[0]
-        assert f'srcset="{primary}"' in intro
-        assert f'src="{fallback}"' in intro
-        assert "go2-sponza-tour.mp4" in intro
     with np.load(RECORDING, allow_pickle=False) as recording:
         count = len(recording["trace"])
     for path, stride in ((primary, 2), (fallback, 4)):
@@ -98,7 +93,7 @@ def test_readmes_show_the_full_tour():
                 assert frames.info["loop"] == 0
 
 
-def test_avif_repeats_the_whole_tour():
+def test_archived_avif_repeats_the_whole_tour():
     """FFmpeg signals repetition in the edit list and an unbounded track duration."""
     with (ROOT / "media/go2-sponza-full.avif").open("rb") as stream:
         header = stream.read(16384).split(b"mdat", 1)[0]
@@ -108,3 +103,65 @@ def test_avif_repeats_the_whole_tour():
     assert header[track + 4] == 1  # Version 1 uses a 64-bit duration.
     duration = int.from_bytes(header[track + 32 : track + 40], "big")
     assert duration in (2**63 - 1, 2**64 - 1)
+
+
+# The 50 Hz canal run has an odd number of frames. Preserve its last
+# 20 ms instead of rounding the take to an integer number of 40 ms samples.
+WALKS = (("go2-cdmx", 3967), ("go2-sponza-symmetry", 4976))
+
+
+@pytest.mark.parametrize("guide", ["README.md", "CONVERTER.zh.md"])
+def test_guides_lead_with_both_current_walks(guide):
+    intro = (ROOT / guide).read_text(encoding="utf-8").split("\n## ", 1)[0]
+    assert intro.count("<picture>") == 2
+    panels = intro.split("<picture>")[1:]
+    for panel, (key, _) in zip(panels, WALKS, strict=True):
+        picture = panel.split("</picture>", 1)[0]
+        assert f'type="image/avif" srcset="media/{key}.avif"' in picture
+        assert f'<img src="media/{key}.webp"' in picture
+        assert f"/media/{key}.mp4)" in intro
+        assert (ROOT / "media" / (key + ".mp4")).is_file()
+    assert "go2-sponza-tour.mp4" not in intro
+
+
+@pytest.mark.parametrize("key,count", WALKS)
+def test_animated_previews_keep_the_complete_loop(key, count):
+    for ext, stride in (("avif", 2), ("webp", 4)):
+        path = ROOT / "media" / f"{key}.{ext}"
+        with Image.open(path) as im:
+            assert im.n_frames == (count + stride - 1) // stride
+            assert im.width * 9 == im.height * 16
+            im.load()
+            assert im.info["duration"] == 20 * stride
+            if ext == "webp":
+                assert im.info["loop"] == 0
+        if ext == "webp":
+            # ANMF stores the duration in milliseconds as a little-endian uint24.
+            b = path.read_bytes()
+            pos = 12
+            delay = []
+            while pos < len(b):
+                size = int.from_bytes(b[pos + 4 : pos + 8], "little")
+                if b[pos : pos + 4] == b"ANMF":
+                    delay.append(int.from_bytes(b[pos + 20 : pos + 23], "little"))
+                pos += 8 + size + size % 2
+            assert delay == [
+                min(stride, count - i) * 20 for i in range(0, count, stride)
+            ]
+        else:
+            with path.open("rb") as stream:
+                b = stream.read(16384).split(b"mdat", 1)[0]
+            elst = b.index(b"elst")
+            assert int.from_bytes(b[elst + 5 : elst + 8], "big") & 1
+            track = b.index(b"tkhd")
+            assert b[track + 4] == 1
+            assert int.from_bytes(b[track + 32 : track + 40], "big") in (
+                2**63 - 1,
+                2**64 - 1,
+            )
+            # Media duration includes the short final sample in the canal clip.
+            mdhd = b.index(b"mdhd")
+            assert b[mdhd + 4] == 0
+            rate = int.from_bytes(b[mdhd + 16 : mdhd + 20], "big")
+            ticks = int.from_bytes(b[mdhd + 20 : mdhd + 24], "big")
+            assert rate > 0 and ticks * 50 == count * rate
