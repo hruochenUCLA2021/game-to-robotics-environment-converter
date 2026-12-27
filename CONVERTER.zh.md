@@ -6,7 +6,7 @@
 
 <picture>
   <source type="image/avif" srcset="media/go2-sponza-full.avif">
-  <img src="media/go2-sponza-full.webp" width="896" alt="Go2 从 Sponza 中庭出发，穿过两侧拱廊，再回到中庭。全程一个连续镜头。">
+  <img src="media/go2-sponza-compact.webp" width="896" alt="Go2 从 Sponza 中庭出发，穿过两侧拱廊，再回到中庭。全程一个连续镜头。">
 </picture>
 
 这里从起步到停下完整播放一次。刷新页面可以重看，下载 MP4 后可以暂停和拖动进度条。

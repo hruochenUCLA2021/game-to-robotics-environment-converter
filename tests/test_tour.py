@@ -81,7 +81,7 @@ def test_him_checkpoint_identity_checked_before_reading(tmp_path):
 def test_readmes_show_the_full_tour():
     """The first image in each guide must cover the whole recorded walk."""
     primary = "media/go2-sponza-full.avif"
-    fallback = "media/go2-sponza-full.webp"
+    fallback = "media/go2-sponza-compact.webp"
     for guide in ("README.md", "CONVERTER.zh.md"):
         intro = (ROOT / guide).read_text(encoding="utf-8").split("\n## ", 1)[0]
         assert f'srcset="{primary}"' in intro
@@ -89,10 +89,10 @@ def test_readmes_show_the_full_tour():
         assert "go2-sponza-tour.mp4" in intro
     with np.load(RECORDING, allow_pickle=False) as recording:
         count = len(recording["trace"])
-    for path in (primary, fallback):
+    for path, stride in ((primary, 2), (fallback, 4)):
         with Image.open(ROOT / path) as frames:
-            assert frames.n_frames * 2 == count
+            assert frames.n_frames * stride == count
             frames.load()
-            assert frames.info["duration"] == 40
+            assert frames.info["duration"] == stride * 20
             if frames.format == "WEBP":
                 assert frames.info["loop"] == 1

@@ -4,7 +4,7 @@
 
 A Unitree Go2 crosses the sunlit courtyard, rounds the pillars into the north arcade, walks past both end walls and returns through the central aisle. The film follows one uninterrupted MuJoCo run from rest to a stop. The camera moves around the robot without cuts. The 1080p MP4 contains 4,836 frames at 50 fps.
 
-Both repository guides play the full **96.72 s** shot inline at 25 fps. The [AVIF](go2-sponza-full.avif) and [WebP fallback](go2-sponza-full.webp) each have 2,418 frames. They use the same clock as the MP4 and stop at the end. To pause, seek or watch at 50 fps, use the MP4 or the offline player below.
+Both repository guides play the full **96.72 s** shot inline. The [AVIF](go2-sponza-full.avif) has 2,418 frames at 25 fps. Other browsers can use the [compact WebP](go2-sponza-compact.webp) with 1,209 frames at 12.5 fps. They use the same clock as the MP4 and stop at the end. To pause, seek or watch at 50 fps, use the MP4 or the offline player below.
 
 ![The measured Go2 route. The gold outward and dashed coral return paths overlap in the central aisle. Green and blue trace the two galleries.](../evidence/sponza-tour.png)
 
@@ -65,7 +65,7 @@ python -m research.render_tour --project "$SPONZA_PROJECT" \
   --rig results/tour-rig --out results/sponza-tour.mp4
 ```
 
-For a short test, append `--width 640 --first 1700 --end 1720` and choose another output name. The [renderer](../research/render_tour.py) starts a Godot window and passes a bounded queue of raw frames to FFmpeg. The full render writes a high-quality master. The distribution copy uses additional H.264 compression. The inline versions use every other master frame from 0 through 4,834. Each frame lasts 40 ms. The first frame shows the starting pose, and the final one covers the interval through 96.72 s. The shot has no cuts, resets or speed changes. The [earlier 9.8 s excerpt](go2-sponza-tour.webp) remains available separately.
+For a short test, append `--width 640 --first 1700 --end 1720` and choose another output name. The [renderer](../research/render_tour.py) starts a Godot window and passes a bounded queue of raw frames to FFmpeg. The full render writes a high-quality master. The distribution copy uses additional H.264 compression. The inline AVIF takes every second master frame and holds it for 40 ms. The WebP takes every fourth frame and holds it for 80 ms. Both start at frame 0 and run through 96.72 s. The shot has no cuts, resets or speed changes. The [earlier 9.8 s excerpt](go2-sponza-tour.webp) remains available separately.
 
 ## Run the physics again
 
