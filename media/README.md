@@ -4,7 +4,7 @@
 
 A Unitree Go2 crosses the sunlit courtyard, rounds the pillars into the north arcade, walks past both end walls and returns through the central aisle. The film follows one uninterrupted MuJoCo run from rest to a stop. The camera moves around the robot without cuts. The 1080p MP4 contains 4,836 frames at 50 fps.
 
-Both repository guides play the full **96.72 s** shot inline. The [AVIF](go2-sponza-full.avif) has 2,418 frames at 25 fps. Other browsers can use the [compact WebP](go2-sponza-compact.webp) with 1,209 frames at 12.5 fps. They use the same clock as the MP4 and stop at the end. To pause, seek or watch at 50 fps, use the MP4 or the offline player below.
+Both repository guides play the full **96.72 s** shot inline. The [AVIF](go2-sponza-full.avif) has 2,418 frames at 25 fps. Other browsers can use the [compact WebP](go2-sponza-compact.webp) with 1,209 frames at 12.5 fps. Both play at the same speed as the MP4 and loop automatically from the final stop back to the starting pose. To pause, seek or watch at 50 fps, use the MP4 or the offline player below.
 
 ![The measured Go2 route. The gold outward and dashed coral return paths overlap in the central aisle. Green and blue trace the two galleries.](../evidence/sponza-tour.png)
 

@@ -95,4 +95,16 @@ def test_readmes_show_the_full_tour():
             frames.load()
             assert frames.info["duration"] == stride * 20
             if frames.format == "WEBP":
-                assert frames.info["loop"] == 1
+                assert frames.info["loop"] == 0
+
+
+def test_avif_repeats_the_whole_tour():
+    """FFmpeg signals repetition in the edit list and an unbounded track duration."""
+    with (ROOT / "media/go2-sponza-full.avif").open("rb") as stream:
+        header = stream.read(16384).split(b"mdat", 1)[0]
+    edits = header.index(b"elst")
+    assert int.from_bytes(header[edits + 5 : edits + 8], "big") & 1
+    track = header.index(b"tkhd")
+    assert header[track + 4] == 1  # Version 1 uses a 64-bit duration.
+    duration = int.from_bytes(header[track + 32 : track + 40], "big")
+    assert duration in (2**63 - 1, 2**64 - 1)

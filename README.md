@@ -9,7 +9,7 @@ Turn a Godot 4 game level into a robot simulation in **MuJoCo** or **Isaac Sim**
   <img src="media/go2-sponza-compact.webp" width="896" alt="A Unitree Go2 walks through the Sponza courtyard, follows both side arcades and returns to the courtyard in one take.">
 </picture>
 
-The full 96.72 s walk plays once here. Reload to replay, or use the MP4 to pause and seek.
+The full 96.72 s walk loops automatically. Use the MP4 to pause or seek.
 
 Go2 travels **62.05 m** in one continuous take. MuJoCo simulates the contacts and a learned controller drives the legs. Godot renders the recorded motion in the original scene. [Reproduce this walk](media/README.md#run-the-physics-again).
 

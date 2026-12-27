@@ -9,7 +9,7 @@
   <img src="media/go2-sponza-compact.webp" width="896" alt="Go2 从 Sponza 中庭出发，穿过两侧拱廊，再回到中庭。全程一个连续镜头。">
 </picture>
 
-这里从起步到停下完整播放一次。刷新页面可以重看，下载 MP4 后可以暂停和拖动进度条。
+完整行走会自动循环播放，每轮 96.72 秒。下载 MP4 后可以暂停和拖动进度条。
 
 Go2 从中庭走进两侧拱廊，经过三次转弯，全程 **62.05 米**。MuJoCo 在转换后的单层场景里计算接触，Godot 在原场景中回放机身姿态和 12 个关节角。下载仓库后，打开 [media/tour.html](media/tour.html) 可同步查看位置、朝向和速度，也可以按章节跳转。[复现方法](media/README.md#run-the-physics-again) · [对照数据](evidence/sponza-tour-runs.csv)
 
