@@ -23,12 +23,14 @@ from .convert import (
 from .primitives import proposed
 from .scene import Snapshot, write_json
 from .verification import USD_SOURCE_MODES
+from .walls import add_options
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
+    add_options(p)
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument(
         "--project",
@@ -79,7 +81,24 @@ def parser():
         default=DEFAULT_MODE,
         help="Use layered (default) for static solids, surface for open meshes, or components for the earlier per-part hull method.",
     )
-    p.add_argument("--layer", type=int, default=1, help="Godot collision bitmask")
+    p.add_argument(
+        "--layer", type=int, default=None, help="Godot collision bitmask (default 1)"
+    )
+    p.add_argument(
+        "--repair-static",
+        action="store_true",
+        help="Try guarded recovery of unrepresented static collisions. Explicit layer masks always win.",
+    )
+    p.add_argument(
+        "--hollow-csg",
+        action="store_true",
+        help="Experimental. Preserve large single Godot CSG box interiors using 20 mm skins. Check both sides.",
+    )
+    p.add_argument(
+        "--whole-grid-control",
+        action="store_true",
+        help="Research control. Allow a recovered thin lattice to fill the volume down to its lowest point.",
+    )
     p.add_argument(
         "--freeze-bodies",
         choices=FREEZE_OPTIONS,
@@ -208,6 +227,9 @@ def check_route(args, snap, out, roi, candidate, record, notes):
             args.frames,
             freeze_bodies=args.freeze_bodies,
             scale_adjustments=record.get("jolt_scale_adjustments"),
+            wall_file=model / "ignored_walls.json"
+            if record.get("ignored_walls")
+            else None,
         )
     try:
         if args.spawn_route is not None:
@@ -266,6 +288,11 @@ def check_route(args, snap, out, roi, candidate, record, notes):
                         else {}
                     ),
                     "reasons": result["reasons"],
+                    **(
+                        {"closed_csg_interiors": result["closed_csg_interiors"]}
+                        if result.get("closed_csg_interiors")
+                        else {}
+                    ),
                 }
             )
             if result["eligible"]:
@@ -346,6 +373,30 @@ def main():
             else "visual",
         )
         a = p.parse_args()
+    if a.mode == "single-floor" and (a.invisible_walls or a.ignore_wall):
+        p.error(
+            "single-floor reconstructs visuals only. Select a static mode for wall options."
+        )
+    if a.invisible_walls is None and not a.ignore_wall and a.mode != "single-floor":
+        a.invisible_walls = "ignore" if a.preset == "go2" else "keep"
+    explicit_layer = a.layer is not None
+    if not explicit_layer:
+        a.layer = 1
+    if a.hollow_csg and not a.repair_static:
+        p.error("--hollow-csg requires --repair-static")
+    if a.whole_grid_control and not a.repair_static:
+        p.error("--whole-grid-control requires --repair-static")
+    if a.repair_static and (
+        a.mode != "surface"
+        or a.roi
+        or a.freeze_bodies
+        or a.collision_mesh
+        or a.frames
+        or not a.align_front
+    ):
+        p.error(
+            "Use --repair-static with an uncropped static front-aligned surface export"
+        )
     if a.bake_size is not None and (
         not a.bake_materials or not 64 <= a.bake_size <= 4096
     ):
@@ -459,7 +510,7 @@ def main():
                         str(source),
                         str(a.frames),
                         "textures" if a.visuals else "",
-                        "csg" if a.bake_csg else "",
+                        ("repair" if a.repair_static else "csg") if a.bake_csg else "",
                     ],
                     stdout=log,
                     stderr=subprocess.STDOUT,
@@ -469,6 +520,18 @@ def main():
             with (out / "snapshot.log").open(errors="replace") as log:
                 record["godot_errors"] = sum("ERROR:" in line for line in log)
         snap = Snapshot(source)
+        if a.repair_static:
+            from .repair import static_layer
+
+            decision = static_layer(
+                snap,
+                a.layer,
+                explicit=explicit_layer,
+                invisible_walls=a.invisible_walls,
+            )
+            record["layer_decision"] = decision
+            a.layer = decision["effective"]
+            record["options"]["layer"] = a.layer
         model = out / "model"
         record["source"] = {
             k: snap.doc.get(k) for k in ("engine", "source", "frames", "seed")
@@ -502,7 +565,9 @@ def main():
             candidate = recover(snap, model, xy_bounds=a.xy_bounds, usd_mesh=a.usd_mesh)
         else:
             if a.mode == "primitive-repair":
-                gs, report = proposed(snap)
+                gs, report = proposed(
+                    snap, invisible_walls=a.invisible_walls, ignore_walls=a.ignore_wall
+                )
             else:
                 gs, report = convert(
                     collision_view,
@@ -512,7 +577,16 @@ def main():
                     support_depth_mm=a.support_depth_mm,
                     align_front=a.align_front,
                     freeze_bodies=a.freeze_bodies,
+                    repair_static=a.repair_static,
+                    whole_grid_control=a.whole_grid_control,
+                    hollow_csg=a.hollow_csg,
+                    invisible_walls=a.invisible_walls,
+                    ignore_walls=a.ignore_wall,
                 )
+            record["wall_mode"] = report["invisible_walls"]["mode"]
+            record["ignored_walls"] = [
+                wall["path"] for wall in report["invisible_walls"]["ignored"]
+            ]
             if not gs and snap.doc.get("visuals"):
                 from .mesh_collision import mesh_choices
 
@@ -549,6 +623,10 @@ def main():
                 if seam["parts"]:
                     report["exported_types"] = dict(Counter(g["kind"] for g in gs))
                     report["approximations"] = approximation_counts(gs, a.mode)
+            if a.repair_static:
+                report["layer_decision"] = record["layer_decision"]
+                record["recoveries"] = report.get("recoveries", [])
+                record["path_captures"] = snap.doc.get("path_captures", [])
             export(
                 gs, model, report, usd_mesh=a.usd_mesh, source_snapshot=collision_view
             )
@@ -560,6 +638,20 @@ def main():
         record["usd_shapes"] = info["usd"]
         record["export_status"] = "verified"
         notes = []
+        if record.get("ignored_walls"):
+            notes.append(
+                f"Ignored {len(record['ignored_walls'])} wall(s). Check ground and obstacles "
+                "beyond the original limits. See model/ignored_walls.json. "
+                "To retain all game boundaries use --invisible-walls keep."
+            )
+        if a.repair_static and record["layer_decision"]["changed"]:
+            notes.append(
+                "Using the sole active static layer. Check its intended interaction with the robot."
+            )
+        if record.get("recoveries") or record.get("path_captures"):
+            notes.append(
+                "Recovered collision candidates require local checks. Inspect recoveries and path_captures."
+            )
         if "box_seams" in record:
             if record["box_seams"]["parts"]:
                 notes.append(

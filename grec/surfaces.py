@@ -98,7 +98,7 @@ def planar_group(triangles, *, depth=None, winding=1, align_front=False):
     ]
 
 
-def panels(part, *, depth=None, winding=1, align_front=False):
+def panels(part, *, depth=None, winding=1, align_front=False, max_merge_mm=None):
     if len(part.faces) > MAX_TRIANGLES:
         raise ValueError(
             "open surface exceeds 12000 triangles. Subdivide it before export."
@@ -117,6 +117,11 @@ def panels(part, *, depth=None, winding=1, align_front=False):
             )
         except (GEOSException, ValueError, QhullError):
             continue  # Emit the original triangles when a merge cannot be verified.
+        if max_merge_mm is not None and any(
+            p["max_planar_shift_mm"] > max_merge_mm for p in pieces
+        ):
+            # This facet is too curved. Unused faces fall through to the exact triangle loop.
+            continue
         result.extend(pieces)
         used[indices] = True
     if len(result) + int((~used).sum()) > MAX_PANELS:

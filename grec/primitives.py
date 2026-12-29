@@ -24,8 +24,10 @@ def same(a, b):
     return bool(np.allclose(r1, r2, atol=1e-4) or a["kind"] == "sphere")
 
 
-def proposed(snapshot):
-    raw, info = convert(snapshot)
+def proposed(snapshot, *, invisible_walls=None, ignore_walls=()):
+    raw, info = convert(
+        snapshot, invisible_walls=invisible_walls, ignore_walls=ignore_walls
+    )
     prim = defaultdict(list)
     groups = defaultdict(list)
     bodies = {n["path"] for n in snapshot.doc["nodes"] if n["type"] == "StaticBody3D"}
@@ -39,6 +41,10 @@ def proposed(snapshot):
         for c in snapshot.doc["colliders"]
         if c["disabled"] or c["layer"] != 1
     }
+    # Do not add an inferred collider back where an authored wall was omitted.
+    restricted.update(
+        c["path"].rpartition("/")[0] for c in info["invisible_walls"]["ignored"]
+    )
     out = list(raw)
     edits = []
     for body in sorted(bodies - restricted):
@@ -152,9 +158,16 @@ def proposed(snapshot):
 
 
 if __name__ == "__main__":
+    from .walls import add_options
+
     p = argparse.ArgumentParser()
+    add_options(p)
     p.add_argument("source")
     p.add_argument("out")
     a = p.parse_args()
-    gs, rep = proposed(Snapshot(a.source))
+    gs, rep = proposed(
+        Snapshot(a.source),
+        invisible_walls=a.invisible_walls,
+        ignore_walls=a.ignore_wall,
+    )
     export(gs, a.out, rep)

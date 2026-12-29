@@ -13,7 +13,7 @@ python -m grec --project "$project" --scene res://level.tscn \
 
 Look at `results/map/model/report.json` for skipped objects and approximations. `areas.json` lists regions with their node paths, layers, masks, shape references and available signal metadata. `scene.xml` and `scene.usdc` already contain the static environment. The normal export does not search for a floor. Requesting a route adds support and clearance measurements for a particular robot test.
 
-`--preset go2` requires `--project` and selects `--mode surface --align-front --support-depth-mm local --usd-mesh auto --bake-csg`. A requested line uses native Godot support unless explicitly overridden or based on inferred visual geometry. With a cropped `--roi`, automatic backing is off. Explicit values override preset defaults. The effective values are in `run.json`. The preset does not freeze moving objects, request a route, load visuals, modify robot parameters or assign rewards.
+`--preset go2` requires `--project` and selects `--mode surface --align-front --support-depth-mm local --usd-mesh auto --bake-csg --invisible-walls ignore`. Use [`--invisible-walls keep`](STATIC_SCENES.md#invisible-walls-and-passage-checks) to respect the game's original limits. A requested line uses native Godot support under the selected wall settings unless explicitly overridden or based on inferred visual geometry. With a cropped `--roi`, automatic backing is off. Explicit values override preset defaults. The effective values are in `run.json`. The preset does not freeze moving objects, request a route, load visuals, modify robot parameters or assign rewards.
 
 ### Choosing a collision representation
 

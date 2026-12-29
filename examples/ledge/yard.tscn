@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[sub_resource type="WorldBoundaryShape3D" id="Ground"]
+
+[sub_resource type="WorldBoundaryShape3D" id="Limit"]
+plane = Plane(-1, 0, 0, 0)
+
+[sub_resource type="BoxMesh" id="Deck"]
+size = Vector3(16, 0.2, 8)
+
+[sub_resource type="BoxShape3D" id="Panel"]
+size = Vector3(0.12, 2, 3)
+
+[sub_resource type="BoxMesh" id="Fence"]
+size = Vector3(0.12, 2, 3)
+
+[sub_resource type="SphereShape3D" id="Pickup"]
+radius = 0.35
+
+[node name="Yard" type="Node3D"]
+
+[node name="Floor" type="StaticBody3D" parent="."]
+
+[node name="Surface" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("Ground")
+
+[node name="Deck" type="MeshInstance3D" parent="Floor"]
+position = Vector3(3, -0.1, 0)
+mesh = SubResource("Deck")
+
+[node name="Limits" type="StaticBody3D" parent="."]
+
+[node name="East" type="CollisionShape3D" parent="Limits"]
+position = Vector3(4, 0, 0)
+shape = SubResource("Limit")
+
+[node name="West" type="CollisionShape3D" parent="Limits"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2, 0, 0)
+shape = SubResource("Limit")
+
+[node name="Panels" type="StaticBody3D" parent="."]
+
+[node name="GameLimit" type="CollisionShape3D" parent="Panels" groups=["grec_invisible_wall"]]
+position = Vector3(2, 1, 0)
+shape = SubResource("Panel")
+
+[node name="Ordinary" type="CollisionShape3D" parent="Panels"]
+position = Vector3(7.5, 1, 0)
+shape = SubResource("Panel")
+
+[node name="VisibleFence" type="StaticBody3D" parent="."]
+
+[node name="Panel" type="MeshInstance3D" parent="VisibleFence"]
+position = Vector3(9, 1, 0)
+mesh = SubResource("Fence")
+
+[node name="Shape" type="CollisionShape3D" parent="VisibleFence"]
+position = Vector3(9, 1, 0)
+shape = SubResource("Panel")
+
+[node name="Collectible" type="Area3D" parent="."]
+
+[node name="Trigger" type="CollisionShape3D" parent="Collectible"]
+position = Vector3(1, 0.36, 0)
+shape = SubResource("Pickup")

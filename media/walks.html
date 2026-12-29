@@ -41,6 +41,7 @@
   <nav aria-label="Choose a walk">
     <button type="button" data-film="cdmx" aria-pressed="true">CDMX Eagle</button>
     <button type="button" data-film="sponza" aria-pressed="false">Sponza</button>
+    <button type="button" data-film="walls" aria-pressed="false">Invisible walls</button>
   </nav>
 </header>
 <main>
@@ -65,12 +66,14 @@
       </div>
     </div>
   </section>
-  <p id="problem" role="alert" hidden>Keep both MP4 files next to this HTML file and open it in an H.264-compatible browser.</p>
+  <p id="problem" role="alert" hidden>Keep the selected MP4 beside this file and open it in an H.264-compatible browser.</p>
   <p id="caption"></p>
 </main>
 <footer>
-  Recorded at 50 fps from continuous simulated trials using the same pretrained Go2 policy.
-  Open the <a href="go2-cdmx.mp4">canal MP4</a> or the <a href="go2-sponza-symmetry.mp4">courtyard MP4</a> directly.
+  Recorded at 50 fps using the same pretrained Go2 policy.
+  Open an MP4 directly for the <a href="go2-cdmx.mp4">canal</a>,
+  <a href="go2-sponza-symmetry.mp4">courtyard</a> or
+  <a href="go2-invisible-walls.mp4">invisible wall comparison</a>.
 </footer>
 <script>
 "use strict";
@@ -86,6 +89,12 @@ const films = {
     backend: "MuJoCo 3.9 / Godot 4.7", facts: "61.64 m travelled · 1:39.52",
     cue: "Courtyard turn", sample: 3761,
     caption: "Go2 turns around the pillars, crosses both arcades and returns along the centre aisle. The steering controller follows a prescribed curve using the simulated body pose."
+  },
+  walls: {
+    file: "go2-invisible-walls.mp4", name: "Keep or ignore the wall", frames: 611,
+    backend: "MuJoCo 3.9 and Isaac Sim 5.1 / Godot replay", facts: "5.76 m route · 0:12.22",
+    cue: "At the boundary", sample: 260,
+    caption: "Compare the left column (keep) with the right (ignore). The yellow line marks the invisible wall. MuJoCo is on top and Isaac Sim is below. The robots on the right reach the goal. Each finished run holds its final pose."
   }
 };
 const el = id => document.getElementById(id);
@@ -97,7 +106,8 @@ function showTime() {
   el("clock").textContent = (current / 50).toFixed(2) + " s  ·  Frame " + (current + 1) + " / " + film.frames;
 }
 function choose() {
-  const key = location.hash === "#sponza" ? "sponza" : "cdmx";
+  const selected = location.hash.slice(1);
+  const key = Object.hasOwn(films, selected) ? selected : "cdmx";
   film = films[key];
   for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.film === key));
   el("problem").hidden = true;

@@ -15,7 +15,7 @@ from scipy.spatial.transform import Rotation
 
 from .convert import USD_MESH_MODES
 from .scene import write_json
-from .verification import USD_SOURCE_MODES, model_digests
+from .verification import USD_SOURCE_MODES, check_wall_manifest, model_digests
 
 
 def vertex_residual(x, y):
@@ -78,6 +78,8 @@ def check_mjcf(asset, model, d):
             float(np.max(abs(model.hfield_size[hi, :2] * 2 - size[:2]))),
         )
         return mj_err
+    if kind == "plane":
+        return mj_err
     if kind == "box":
         expected, actual = asset["size"], g.size * 2
     else:
@@ -113,6 +115,7 @@ def check_usd(asset, stage, transforms, usd_mesh):
         raise ValueError("source side or collider index mismatch")
     usd_type = {
         "box": "Cube",
+        "plane": "Plane",
         "mesh": "Mesh",
         "hfield": "Mesh",
         "sphere": "Sphere",
@@ -202,6 +205,10 @@ def check_usd(asset, stage, transforms, usd_mesh):
         ):
             raise ValueError("terrain topology mismatch")
         return usd_err
+    if kind == "plane":
+        if p.GetAttribute("axis").Get() != "Z":
+            raise ValueError("wrong plane orientation")
+        return usd_err
     if kind == "box":
         expected = asset["size"]
         actual = scale * UsdGeom.Cube(p).GetSizeAttr().Get()
@@ -225,6 +232,10 @@ def audit(path, *, tolerance_m=0.0005):
     if usd_mesh not in USD_MESH_MODES:
         problems.append(["report", "unknown USD mesh collision mode"])
     digests = model_digests(path)
+    try:
+        check_wall_manifest(path, report)
+    except ValueError as error:
+        problems.append(["ignored_walls.json", str(error)])
     for name, value in digests.items():
         if name == "shapes.json" and name not in report["sha256"]:
             continue

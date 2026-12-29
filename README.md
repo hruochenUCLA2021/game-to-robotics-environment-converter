@@ -20,7 +20,16 @@ Go2 walks **58.8 m** beside the canal. Isaac Sim computes the motion on a conver
 
 Go2 travels **61.64 m** around the courtyard and through both arcades. MuJoCo computes the motion on the recovered floor. Godot renders the original [Sponza scene](https://github.com/Calinou/godot-sponza).
 
-Both previews loop through one continuous run at real speed. The same [pretrained policy](WALKING.md) controls all 12 joints. A separate controller follows a prescribed route using the simulated body pose. [Playback and sources](media/README.md)
+**Blockout · Keep or ignore an invisible wall · 0:12.22** &nbsp; [1080p MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-invisible-walls.mp4) · [Try the switch](#choose-which-invisible-walls-to-keep)
+
+<picture>
+  <source type="image/avif" srcset="media/go2-invisible-walls.avif">
+  <img src="media/go2-invisible-walls.webp" width="896" alt="Go2 stops at the yellow line on the left and crosses it on the right. MuJoCo is above, Isaac Sim below.">
+</picture>
+
+The yellow line marks an invisible boundary in the [original Godot level](https://github.com/ComfyMitten/godot-3d-level-design-playground/blob/42463a073ae75dfc8f9361eb7d1e6920c1bcf82d/scenes/blockout_examples/example_blockout1.tscn#L695-L712). **Left** keeps the wall. **Right** ignores it. Go2 walks the same 5.76 m route in MuJoCo (top) and Isaac Sim (bottom). Godot replays the measured poses.
+
+All three previews loop. The same [pretrained policy](WALKING.md) controls all 12 joints. A separate controller follows a prescribed route using the simulated body pose. [Playback and sources](media/README.md)
 
 **Ruochen Hou** · [Cite v0.1.0](CITATION.cff) · [中文指南](CONVERTER.zh.md) · [Experiment data](evidence/trials.csv)
 
@@ -93,9 +102,31 @@ python -m grec --project "$project" --scene res://level.tscn \
     --preset go2 --suggest-route --static-visuals --out results/robot
 ```
 
-The preset selects static surface geometry, CSG evaluation, guarded support and USD collision grouping. Remove `--suggest-route` for a model without route search. Add `--target-area` and `--avoid-area` with exact paths from `areas.json` to constrain a route. Scoring and pickup visuals are opt-in.
+The preset selects static surface geometry, CSG evaluation, guarded support and USD collision grouping. **Go2 ignores eligible invisible walls by default.** Add `--invisible-walls keep` to respect the original play area. Remove `--suggest-route` for a model without route search. Add `--target-area` and `--avoid-area` with exact paths from `areas.json` to constrain a route. Scoring and pickup visuals are opt-in.
 
 On ten prepared maps, Go2 reached all 200 selected endpoints. **Two of five additional projects** passed the first conversion and route check without follow-up work. Some earlier versions reached the goal while trapping a foot at a seam. [See the first-pass failures, raw distance errors and paired contact study](evidence/route-tasks.md). The [task guide](AREA_TASKS.md) includes an executable fixture and a comparison between base-point and whole-robot sensor events.
+
+### Choose which invisible walls to keep
+
+| Option | Effect on both MJCF and USD |
+|---|---|
+| `--invisible-walls keep` | Preserve game boundaries on the selected layers. Default for ordinary static exports. |
+| `--invisible-walls ignore` | Skip eligible upright world boundaries and explicitly tagged walls. Default with `--preset go2`. |
+| `--ignore-wall Limits/East` | Remove just this collision shape. Repeat for more paths. All other walls stay in place. |
+
+Try the [included yard](examples/ledge/yard.tscn) after setup. The route crosses a pickup, a tagged thin wall and a world boundary. The floor, ordinary box and visible fence stay in both exports.
+
+```bash
+scripts/godot.sh --path examples/ledge --import
+python -m grec --project examples/ledge --scene res://yard.tscn \
+    --preset go2 --invisible-walls keep --route 0 0 0 0 6 --out results/yard-keep
+python -m grec --project examples/ledge --scene res://yard.tscn \
+    --preset go2 --invisible-walls ignore --route 0 0 0 0 6 --out results/yard-ignore
+python -m grec.passage --project examples/ledge --scene res://yard.tscn \
+    --model results/yard-ignore/model --out results/yard-check --require-selected-open
+```
+
+Expect a blocked route with `keep` and an open one with `ignore`. The check reports both the original Godot scene and a temporary copy with the selected walls disabled. Add `--isaac-python /path/to/isaac/bin/python` to check the USD in Isaac Sim too. [Selection rules, passage checks and foot support](STATIC_SCENES.md#invisible-walls-and-passage-checks)
 
 ### Convert an outdoor level with a robot route
 

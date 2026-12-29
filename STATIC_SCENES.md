@@ -19,6 +19,32 @@ GridMap cells use the cell coordinates, orientation and scale, followed by the i
 
 See [source geometry and visual transfers](SCENE_FIDELITY.md) for the optional native CSG pass, direct USD triangle faces, material baking, static capture of selected moving shapes and continuous Go2 replay.
 
+## Invisible walls and passage checks
+
+Godot levels can have a floor that extends beyond an invisible boundary. A plain static export preserves the boundary. The Go2 preset defaults to `--invisible-walls ignore`. To keep all active boundaries on the selected layers, use `--invisible-walls keep`. You can instead repeat `--ignore-wall SHAPE_PATH` to remove only specific shapes. Use paths relative to the scene root. The [yard example](README.md#choose-which-invisible-walls-to-keep) runs without robot assets.
+
+- Automatic selection checks active static `CollisionShape3D` nodes. A `WorldBoundaryShape3D` qualifies when its plane is vertical in world coordinates, its body has no visible model in its subtree and the shape has no visible mesh ancestor. Floor planes, ceilings, slopes and ordinary unmarked boxes stay in place. Visuals in unrelated branches can be difficult to associate with their colliders. Review the list.
+- To identify a boundary yourself, tag the shape with the Godot group `grec_invisible_wall` for use with `ignore`, or give its exact path to `--ignore-wall`. Either can select a vertical plane or an upright thin box even when its body also has artwork. The box's shortest axis must be horizontal and at most half the length of either other axis. Only select game barriers. The visual-only `single-floor` mode does not accept wall options.
+- Inspect `wall_mode` and `ignored_walls` in `run.json` and `invisible_walls.decisions` in `model/report.json`. An intentional omission is labeled `ignored_wall`. Keep `model/ignored_walls.json` with the model when present. Native queries validate the selected shapes and disable only those instances in a temporary copy. The source project and shared shape resources stay unchanged.
+- Check ground and obstacles beyond a removed boundary. Route screening also checks the torso centerline against closed, visible CSG solids with collision enabled when walls were removed. Open meshes, arbitrary game scripts and reachability from the spawn still need review.
+
+For the yard, keep the west limit and open only the east exit by passing `--ignore-wall Limits/East --ignore-wall Panels/GameLimit`. The trigger and the floor stay active. To check a route without relying on the automatic choice, supply start X, Y, Z, heading in degrees and length in metres.
+
+```bash
+python -m grec.passage --project examples/ledge --scene res://yard.tscn \
+    --model results/yard-ignore/model --route 0 0 0 0 6 --out results/yard-line
+python -m grec.stance --project examples/ledge --scene res://yard.tscn \
+    --model results/yard-ignore/model --route 0 0 0 0 6 --out results/yard-stance
+```
+
+These checks use an imported, trusted project and a full static export of the same scene. Without `--route` they use the saved eligible line. `passage.json` compares the original Godot scene with MuJoCo and, if you supply `--isaac-python /path/to/isaac/bin/python`, Isaac Sim 5.1 CPU PhysX. It samples sphere clearance and three support rays every 0.125 m, including the endpoint. When walls are omitted, `after_wall_filter` separately compares the adjusted Godot copy with the same target measurements. Use `--require-open` for the original or `--require-selected-open` for the selected limits. A blocked or unsupported line returns status 2 under the chosen requirement.
+
+Read the overlap flag before interpreting support heights. At the center of the yard's `Panels/GameLimit` box, all three engines report a blocked station. A ray starting inside that box can return zero distance in PhysX, shown as a 0.18 m offset in the report. This reading does not indicate a step in the floor. Compare `labels_agree` for the route and `station_bits_agree` for individual overlap and support flags.
+
+`stance.json` checks the projected Go2 foot centers at the starting pose against Godot and MuJoCo. It records a possible forward shift without changing the original route. Verify clearance and run the controller before relying on a shifted start.
+
+For complex scenes, add `--repair-static` to an uncropped, static Go2 conversion to try layer selection, CSG recovery and surface repairs. An explicit `--layer` takes priority. Review the reported recoveries. Add `--hollow-csg` only when you intend to replace eligible large closed CSG boxes with 20 mm skins. Check both sides of each panel.
+
 ## Choose the collision representation
 
 | Mode | Suitable input | What to check |

@@ -306,7 +306,10 @@ def local_windows(snap, shapes, roi, step):
 
     if not shapes:
         return
-    boxes = np.asarray([bounds(g)[:, :2] for g in shapes], float)
+    finite = [g for g in shapes if g["kind"] != "plane"]
+    if not finite:
+        return
+    boxes = np.asarray([bounds(g)[:, :2] for g in finite], float)
     low = boxes[:, 0].min(axis=0)
     high = boxes[:, 1].max(axis=0)
     if roi is not None:
@@ -409,7 +412,7 @@ def collision_candidates(snap, model, shapes, xy_bounds, roi, step, *, task=None
         if np.prod(np.ceil((extents[1] - extents[0]) / step)) > MAX_CELLS:
             raise LargeRegion("Search exceeds the grid budget. Restrict --xy-bounds.")
         regions = [(extents.ravel(), "explicit_bounds")]
-    top = max(bounds(g)[1, 2] for g in shapes)
+    top = max(bounds(g)[1, 2] if g["kind"] != "plane" else g["pos"][2] for g in shapes)
     spacing = max(step, 0.10)
     for extent, seed in regions:
         x, y, _ = region_grid(None, spacing, extent)

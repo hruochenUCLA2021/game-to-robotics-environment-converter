@@ -18,7 +18,7 @@ MAX_SPATIAL_FACES = 128
 MAX_COMPACT_Z_M = 2.0
 
 
-def raw_mesh(snap, collider, index, parts):
+def raw_mesh(snap, collider, index, parts, *, clean=False):
     a, t = pose(collider)
     front = np.linalg.det(a)
     if not np.isfinite(front) or front == 0:
@@ -37,6 +37,16 @@ def raw_mesh(snap, collider, index, parts):
     areas = np.linalg.norm(
         np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1
     )
+    invalid = np.count_nonzero(areas <= 1e-12)
+    if clean and invalid and np.isfinite(areas).all():
+        faces = faces[areas > 1.0e-12]
+        if not len(faces):
+            raise ValueError("no nondegenerate source triangle")
+        used, remap = np.unique(faces, return_inverse=True)
+        vertices = vertices[used]
+        faces = remap.reshape(-1, 3)
+        tri = vertices[faces].astype(float)
+        areas = areas[areas > 1.0e-12]
     if not np.isfinite(areas).all() or np.any(areas <= 1e-12):
         raise ValueError("degenerate source triangles at USD precision")
     both = collider["backface_collision"]
@@ -168,14 +178,22 @@ def select_source_meshes(snap, shapes, report):
             if (
                 report.get("usd_mesh") == "auto"
                 and len(parts) > 1
-                and all(g["kind"] == "box" for g in parts)
+                and all(
+                    g["kind"] == "box" and g.get("approximation") != "hollow_csg"
+                    for g in parts
+                )
             ):
                 # Preserve a verified multi-box cover of a complex solid.
                 # A single primitive can retain its original triangle faces
                 # and the original ray behavior for starts inside the object.
                 boxes.append(dict(index=index, path=c["path"], ids=list(row["ids"])))
                 continue
-            mesh = raw_mesh(snap, c, index, parts)
+            mesh = raw_mesh(snap, c, index, parts, clean="recoveries" in report)
+            removed = len(snap.read(c["points"])) // 3 - mesh["source_triangles"]
+            if removed:
+                report.setdefault("removed_degenerate_faces", []).append(
+                    dict(path=c["path"], count=removed)
+                )
             if c.get("original") == "MeshInstance3D":
                 mesh["inferred_from"] = c["path"]
             # A small closed convex collider already has a tight extent.

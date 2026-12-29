@@ -46,6 +46,7 @@ class GodotQuery:
         *,
         freeze_bodies=None,
         scale_adjustments=None,
+        wall_file=None,
     ):
         self.project = Path(project).resolve()
         self.scene = scene
@@ -54,6 +55,7 @@ class GodotQuery:
         self.frames = frames
         self.freeze_bodies = freeze_bodies
         self.scale_adjustments = scale_adjustments
+        self.wall_file = Path(wall_file).resolve() if wall_file else None
         self.count = 0
 
     def query(self, rays, label):
@@ -85,7 +87,13 @@ class GodotQuery:
                         requests,
                         hits,
                         str(self.frames),
-                        *(["-", self.freeze_bodies] if self.freeze_bodies else []),
+                        *(
+                            ["-", self.freeze_bodies or "-", self.wall_file]
+                            if self.wall_file
+                            else ["-", self.freeze_bodies]
+                            if self.freeze_bodies
+                            else []
+                        ),
                     ],
                     check=True,
                     timeout=240,
@@ -133,6 +141,7 @@ class GodotQuery:
         dist, rows, folder = self.query(rays, "route")
         info = dict(
             batch=folder,
+            wall_reference="filtered_copy" if self.wall_file else "original",
             layer=self.layer,
             frames=self.frames,
             upward_hits=int((dist[n : 2 * n] >= 0).sum()),

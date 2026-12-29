@@ -3,6 +3,7 @@
 import numpy as np
 from scipy.spatial import ConvexHull
 from scipy.spatial.transform import Rotation
+
 from .convert import bounds
 
 
@@ -14,6 +15,14 @@ def envelope(x, y, floor, shapes, low=0.06, high=0.55):
     pts = np.column_stack([x.ravel(), y.ravel(), floor.ravel()])
     sources = {}
     for g in shapes:
+        if g["kind"] == "plane":
+            from .boundary import penetrates
+
+            blocked = penetrates(g, pts, low, high)
+            if blocked.any():
+                result.flat[np.flatnonzero(blocked)] = True
+                sources[g["id"]] = int(blocked.sum())
+            continue
         if g["kind"] == "hfield":
             continue
         a, b = bounds(g)

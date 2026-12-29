@@ -27,6 +27,14 @@ GUARD = RUN_PER_DROP * LOCAL_DEPTH + 0.010
 
 def footprint(g):
     """Bound XY and the lowest possible upper surface of a convex proxy."""
+    if g["kind"] == "plane":
+        from shapely.geometry import Polygon
+
+        from .boundary import normal
+
+        if abs(normal(g)[2]) < 1.0e-6:
+            return Polygon(), np.inf, np.inf
+        raise ValueError("unbounded inclined surface")
     if g["kind"] == "mesh":
         matrix = Rotation.from_quat(np.roll(g["quat"], -1)).as_matrix()
         verts = np.asarray(g["vertices"]) @ matrix.T + g["pos"]

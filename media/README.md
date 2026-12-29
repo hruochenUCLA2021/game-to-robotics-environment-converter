@@ -1,18 +1,21 @@
-# Go2 in two game environments
+# Go2 walks and collision comparisons
 
-The [project page](../README.md) plays each complete walk on a loop. For the full-resolution version, download either MP4. To loop at 1080p after cloning the repository, open [walks.html](walks.html) locally and choose a scene. Keep both MP4s beside the player. You can pause, seek, step one frame at a time or watch a footfall in slow motion.
+The [project page](../README.md) loops all three previews. Download an MP4 for full resolution. To loop at 1080p after cloning the repository, open [walks.html](walks.html) locally and choose a scene. Keep the MP4s beside the player. You can pause, seek, step one frame at a time or watch a footfall in slow motion.
 
 | Scene | Physics | Rendering | Duration | Frames at 50 fps |
 |---|---|---|---:|---:|
 | [CDMX Eagle · MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-cdmx.mp4) | Isaac Sim 5.1, CPU PhysX | Original WebGPU scene | 79.34 s | 3,967 |
 | [Sponza · MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-symmetry.mp4) | MuJoCo 3.9 | Godot 4.7 | 99.52 s | 4,976 |
+| [Invisible wall · MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-invisible-walls.mp4) | MuJoCo 3.9 and Isaac Sim 5.1, CPU PhysX | Godot 4.7 | 12.22 s | 611 |
 
-Each film follows one simulated run from seed 1701. Both use the [Go2 model from MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/0b8773ab17a2472e819ac366cd9f73d4df352435/unitree_go2) and [wty-yy’s pretrained locomotion policy](../WALKING.md). A steering controller uses the simulated body pose to track the selected route. The legs respond to the robot’s state. The camera and map are outside the policy inputs.
+The two walks and the four panels of the comparison use seed 1701, the [Go2 model from MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/0b8773ab17a2472e819ac366cd9f73d4df352435/unitree_go2) and [wty-yy’s pretrained locomotion policy](../WALKING.md). A steering controller uses the simulated body pose to track the selected route. The legs respond to the robot’s state. The camera and map are outside the policy inputs.
 
 - **CDMX Eagle.** [nim442’s WebGPU scene](https://github.com/nim442/cdmx-eagle/tree/ab1a4e010d7ec23682abaff2cd702c90ef5381af) is an artistic reconstruction of Tenochtitlan. The film replays a 58.8 m run along a canal. The [street model](../CDMX.md) contains 501 static colliders. One support surface was raised 14 mm to align with the visible paving. Boats and people do not participate in the simulation. Pedestrian routes intersecting the trial lane were filtered in the replay. The [city-wide load test](../CDMX.md#whole-city-load-test) covers the same corridor with 111,055 static shapes loaded. Terrain data source: INEGI, Continental relief, 2016. Fuente: INEGI, Relieve continental, 2016. See the [original credits](https://github.com/nim442/cdmx-eagle/blob/ab1a4e010d7ec23682abaff2cd702c90ef5381af/CREDITS.md).
 - **Sponza.** The robot travels 61.64 m through [Calinou’s Godot version of Crytek Sponza](https://github.com/Calinou/godot-sponza/tree/96dd6b85ef743d4309804858b1c241bdb4412565). The run uses the same prescribed curve and camera rail as the archived tour below, with a new trajectory and controller. [Ten runs](../evidence/sponza-symmetry.csv) · [Reproduction instructions](../WALKING.md#re-run-the-long-sponza-course).
 
-The animated AVIF previews play at 25 fps with WebP alternatives at 12.5 fps. Their clocks match the original takes, including the last frame. The previews restart at the beginning without a cut inside the run. The raw MP4 files use the playback settings of your video player.
+- **Invisible wall.** The [Blockout level by Cole Szeszulski](https://github.com/ComfyMitten/godot-3d-level-design-playground/blob/42463a073ae75dfc8f9361eb7d1e6920c1bcf82d/scenes/blockout_examples/example_blockout1.tscn#L695-L712) has four world boundaries. The yellow guide marks the one across this route. Each simulator runs Go2 with boundaries kept (left) and ignored (right). Godot replays the recorded poses. The right panels hold at arrival, 9.60 s in MuJoCo and 8.80 s in Isaac Sim. The left panels show the first 9.80 s of runs that timed out at 17.36 s. The closing card summarizes three starts per setting and engine. [Try the options on the included yard](../README.md#choose-which-invisible-walls-to-keep).
+
+The animated AVIF previews play at 25 fps with WebP alternatives at 12.5 fps. Their clocks match the MP4s, including the last frame. The raw MP4 files use the playback settings of your video player.
 
 ## Archived Sponza tour
 

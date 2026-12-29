@@ -10,6 +10,7 @@ var instances: Dictionary = {}
 var generated: Array = []
 var capture_images := false
 var stage_csg := false
+var path_captures := []
 var csg:=preload("csg.gd").new()
 var saved_images: Dictionary = {}
 var image_keys: Dictionary = {}
@@ -290,6 +291,8 @@ func visit(n:Node, parent_pose:Transform3D, shown:bool) -> void:
 							field.merge({"path":path,"transform":pose(t),"original":"CSGShape3D","body":"StaticBody3D","layer":n.collision_layer,"mask":n.collision_mask,"disabled":false})
 							if stage_csg:
 								field.csg_class=n.get_class()
+								if csg.paths.has(n):
+									path_captures.append(path)
 								if n is CSGBox3D and n.get_child_count()==0:
 									field.box_size=v3(n.size)
 							colliders.append(field)
@@ -325,7 +328,8 @@ func capture() -> void:
 	scene = src.instantiate()
 	var frames := int(args[2]) if args.size()>2 else 0
 	capture_images = args.size()>3 and args[3]=="textures"
-	stage_csg=args.size()>4 and args[4]=="csg"
+	csg.recover_paths=args.size()>4 and args[4]=="repair"
+	stage_csg=args.size()>4 and (args[4]=="csg" or csg.recover_paths)
 	if frames > 0:
 		seed(1701)
 		root.add_child(scene)
@@ -349,6 +353,8 @@ func capture() -> void:
 	doc.physics_engine = ProjectSettings.get_setting("physics/3d/physics_engine","")
 	if stage_csg:
 		doc.baked_csg = true
+	if not path_captures.is_empty():
+		doc.path_captures = path_captures
 	var f := FileAccess.open(output+"/scene.json",FileAccess.WRITE)
 	f.store_string(JSON.stringify(doc,"",true,true))
 	f.close()

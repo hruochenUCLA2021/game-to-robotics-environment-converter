@@ -8,7 +8,8 @@ func static_only(node:Node, freeze:String) -> void:
 		node.freeze=true
 	elif node is CollisionObject3D and not node is StaticBody3D:
 		node.collision_layer = 0
-	elif node is AnimatableBody3D and freeze=="rigid":
+	# AnimatableBody3D inherits StaticBody3D. Only a frozen lift belongs to this snapshot.
+	elif node is AnimatableBody3D and freeze not in ["animatable","both"]:
 		node.collision_layer=0
 	if node is AnimationPlayer:
 		node.autoplay = ""
@@ -50,9 +51,12 @@ func measure() -> void:
 	root.add_child(scene)
 	for i in frames:
 		await physics_frame
-	if frames>0 and not freeze.is_empty():
+	if frames>0 and freeze not in ["", "-"]:
 		await process_frame
 		static_only(scene,freeze)
+	if args.size() > 6 and not preload("wall_filter.gd").apply_to(scene, args[6]):
+		quit(5)
+		return
 	await physics_frame
 	await physics_frame
 	var data = JSON.parse_string(FileAccess.get_file_as_string(args[1]))

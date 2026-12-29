@@ -107,15 +107,15 @@ def test_archived_avif_repeats_the_whole_tour():
 
 # The 50 Hz canal run has an odd number of frames. Preserve its last
 # 20 ms instead of rounding the take to an integer number of 40 ms samples.
-WALKS = (("go2-cdmx", 3967), ("go2-sponza-symmetry", 4976))
+FILMS = (("go2-cdmx", 3967), ("go2-sponza-symmetry", 4976), ("go2-invisible-walls", 611))
 
 
 @pytest.mark.parametrize("guide", ["README.md", "CONVERTER.zh.md"])
-def test_guides_lead_with_both_current_walks(guide):
+def test_guides_lead_with_the_walks_and_wall_comparison(guide):
     intro = (ROOT / guide).read_text(encoding="utf-8").split("\n## ", 1)[0]
-    assert intro.count("<picture>") == 2
+    assert intro.count("<picture>") == len(FILMS)
     panels = intro.split("<picture>")[1:]
-    for panel, (key, _) in zip(panels, WALKS, strict=True):
+    for panel, (key, _) in zip(panels, FILMS, strict=True):
         picture = panel.split("</picture>", 1)[0]
         assert f'type="image/avif" srcset="media/{key}.avif"' in picture
         assert f'<img src="media/{key}.webp"' in picture
@@ -124,7 +124,7 @@ def test_guides_lead_with_both_current_walks(guide):
     assert "go2-sponza-tour.mp4" not in intro
 
 
-@pytest.mark.parametrize("key,count", WALKS)
+@pytest.mark.parametrize("key,count", FILMS)
 def test_animated_previews_keep_the_complete_loop(key, count):
     for ext, stride in (("avif", 2), ("webp", 4)):
         path = ROOT / "media" / f"{key}.{ext}"

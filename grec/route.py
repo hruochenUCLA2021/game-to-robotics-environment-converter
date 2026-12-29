@@ -158,6 +158,13 @@ def check_flat(snapshot, model, route, out=None, *, reference=None, task=None):
         rejected.append("length_under_3m")
     if blocked.any():
         rejected.append("body_obstructed")
+    if not blocked.any() and (model / "ignored_walls.json").is_file():
+        from .walls import solid_interiors
+
+        centers = pts.reshape(*s.shape, 3)[:, s.shape[1] // 2] - [0, 0, 0.24]
+        stats["closed_csg_interiors"] = solid_interiors(snap, shape, centers)
+        if stats["closed_csg_interiors"]:
+            rejected.append("inside_closed_csg")
     stats["visual_support_ok"] = not any(
         stats["support_visual"][k] for k in ("missing", "off_3cm")
     )

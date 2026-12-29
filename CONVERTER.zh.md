@@ -20,11 +20,46 @@ Go2 沿运河走过 **58.8 米**。Isaac Sim 在转换后的街区计算机器�
 
 Go2 绕过石柱，穿过两侧拱廊后返回中庭，全程 **61.64 米**。MuJoCo 在转换后的单层场景中计算接触，Godot 在原始 [Sponza 场景](https://github.com/Calinou/godot-sponza) 中回放机器人运动。
 
-两段预览都按原速循环，每段来自一次连续仿真。第三方强化学习策略 `symmetry_v1_77k` 控制十二个关节，外层控制器按仿真位姿跟踪预设路线。[步态复核](WALKING.md) · [播放方法与来源](media/README.md)
+**Blockout · 保留或忽略空气墙 · 12.22 秒**　[下载 1080p MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-invisible-walls.mp4) · [试用空气墙开关](#选择是否保留空气墙)
+
+<picture>
+  <source type="image/avif" srcset="media/go2-invisible-walls.avif">
+  <img src="media/go2-invisible-walls.webp" width="896" alt="左列保留空气墙，Go2 在黄线前停住。右列忽略空气墙，Go2 穿过黄线。上排为 MuJoCo，下排为 Isaac Sim。">
+</picture>
+
+黄虚线标出[原关卡](https://github.com/ComfyMitten/godot-3d-level-design-playground/blob/42463a073ae75dfc8f9361eb7d1e6920c1bcf82d/scenes/blockout_examples/example_blockout1.tscn#L695-L712)中看不见的世界边界。左列保留空气墙，右列忽略空气墙。MuJoCo 和 Isaac Sim 分别在同一条 5.76 米路线上运行 Go2，Godot 同步回放实测姿态。
+
+三段预览均循环播放。第三方强化学习策略 `symmetry_v1_77k` 控制十二个关节，外层控制器按仿真位姿跟踪预设路线。[步态复核](WALKING.md) · [播放方法与来源](media/README.md)
 
 [v0.1.0](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/tree/v0.1.0) 包含转换器、标尺工程、数值测试、启动脚本与地板实验摘要，不附带第三方地图、Godot 可执行文件、Isaac Sim、机器人资产、策略权重或原关卡完整轨迹。使用 Linux x86-64、Python 3.12 与 Godot 4.7 stable 验证过随包的标尺。建议使用隔离的 Python 环境。被导入的工程可能执行插件和脚本，请只处理可信副本。
 
 详见[静态导出说明](STATIC_SCENES.md)、[原生碰撞与材质](SCENE_FIDELITY.md)和[五图复核](evidence/scene-fidelity.md)。[首次对照](evidence/static-scenes.md)保留原始结果。以下命令针对当前开发版。已有的首页影片与引用版本保持不变。
+
+## 选择是否保留空气墙
+
+| 参数 | MJCF 和 USD 中的行为 |
+|---|---|
+| `--invisible-walls keep` | 保留所选碰撞层中的游戏边界。普通静态导出默认采用此设置 |
+| `--invisible-walls ignore` | 忽略能识别的竖直世界边界和明确标记的墙。Go2 预设默认采用此设置 |
+| `--ignore-wall Limits/East` | 只移除指定的碰撞形状。可以重复指定路径，其他墙保留 |
+
+按下文完成环境配置后，用随附的[庭院](examples/ledge/yard.tscn)检查差异。地面、普通碰撞盒、可见围栏和拾取触发区保持不变。
+
+```bash
+scripts/godot.sh --path examples/ledge --import
+python -m grec --project examples/ledge --scene res://yard.tscn \
+    --preset go2 --invisible-walls keep --route 0 0 0 0 6 --out results/yard-keep
+python -m grec --project examples/ledge --scene res://yard.tscn \
+    --preset go2 --invisible-walls ignore --route 0 0 0 0 6 --out results/yard-ignore
+python -m grec.passage --project examples/ledge --scene res://yard.tscn \
+    --model results/yard-ignore/model --out results/yard-check --require-selected-open
+```
+
+保留时路线受阻，忽略后可通过。要只打开向东的出口，可以把整体开关换成 `--ignore-wall Limits/East --ignore-wall Panels/GameLimit`。路径相对于场景根节点。只接受启用的静态竖直边界或直立薄盒。也可以将确定的空气墙形状加入 `grec_invisible_wall` 组。地面、倾斜面和普通盒子不会仅因不可见而被移除。
+
+`run.json` 记录选择，`model/report.json` 列出依据。保留生成的 `model/ignored_walls.json` 供复查。`passage.json` 顶层始终以未修改的 Godot 为参考，`after_wall_filter` 单独对照临时关闭相同墙体的场景。附加 `--isaac-python /path/to/isaac/bin/python` 可实测 Isaac Sim。打开边界后仍需检查墙外支撑和建筑碰撞。[详细规则与姿态检查](STATIC_SCENES.md#invisible-walls-and-passage-checks)
+
+先看是否受阻，再解释测高数据。庭院的 `Panels/GameLimit` 盒子中心位于墙内，三个引擎都会判为受阻。PhysX 从盒内发出的射线可能返回零距离，对应报告里的 0.18 米偏移。这个读数不代表地板上有台阶。
 
 ## 验证自制标尺
 
@@ -94,7 +129,7 @@ python -m grec --project "$project" --scene res://level.tscn \
   --preset go2 --static-visuals --suggest-route --out results/go2
 ```
 
-`--preset go2` 仅用于 `--project`，展开为 `--mode surface --align-front --support-depth-mm local --usd-mesh auto --bake-csg`。除显式推断碰撞的情况，要求路线时默认回到 Godot 检查源碰撞。裁剪区域 `--roi` 默认关闭自动加厚。最终参数在 `run.json` 的 `options` 中。预设不会开启奖励、冻结移动物体、修改足底或运行控制器。移除 `--suggest-route` 仍然能得到模型。
+`--preset go2` 仅用于 `--project`，默认采用 `--mode surface --align-front --support-depth-mm local --usd-mesh auto --bake-csg --invisible-walls ignore`。除显式推断碰撞的情况，要求路线时默认回到 Godot 按同一空气墙设置检查源碰撞。裁剪区域 `--roi` 默认关闭自动加厚。最终参数在 `run.json` 的 `options` 中。预设不会开启奖励、冻结移动物体、修改足底或运行控制器。移除 `--suggest-route` 仍然能得到模型。
 
 - `--support-depth-mm auto` 按整块处理。对于正面明确且近似水平的单面支撑，只有没发现可能的下层时才向下增至 20 毫米。下方可能有通道时保留 4 毫米。缺少碰撞覆盖信息时保守回退。
 - `local` 会额外尝试分区，保护下层重叠范围，并让内部接缝的下缘向两侧展开。在 `--usd-mesh auto` 或 `source` 下，部分相邻的实体网格盒状代理也可在内部做类似处理。原生盒体、不同层或不同摩擦材质不会据此拼接。检查 `report.json` 中的 `auto_support` 和可选的 `box_seams`，以及 `route_check.json` 的 `thin_supports`。

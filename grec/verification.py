@@ -36,12 +36,25 @@ def visual_digests(model):
 
 def model_digests(model):
     hashes = {}
-    for name in ("scene.xml", "scene.usdc", "shapes.json", "usd_meshes.json"):
-        if name == "usd_meshes.json" and not (Path(model) / name).is_file():
+    optional = ("usd_meshes.json", "ignored_walls.json")
+    for name in ("scene.xml", "scene.usdc", "shapes.json", *optional):
+        if name in optional and not (Path(model) / name).is_file():
             continue
         with (Path(model) / name).open("rb") as f:
             hashes[name] = hashlib.file_digest(f, "sha256").hexdigest()
     return hashes
+
+
+def check_wall_manifest(model, report):
+    name = "ignored_walls.json"
+    path = Path(model) / name
+    ignored = report.get("invisible_walls", {}).get("ignored", [])
+    if (
+        bool(ignored) != path.is_file()
+        or bool(ignored) != (name in report["sha256"])
+        or (ignored and json.loads(path.read_text()) != ignored)
+    ):
+        raise ValueError("Missing or inconsistent ignored_walls.json")
 
 
 def verified_input(model, *, require_route=False, require_visuals=False):
@@ -53,6 +66,7 @@ def verified_input(model, *, require_route=False, require_visuals=False):
         raise ValueError("The exported model failed its reload check")
     hashes = model_digests(model)
     expected = report["sha256"]
+    check_wall_manifest(model, report)
     if (report.get("usd_mesh") in USD_SOURCE_MODES) != (
         "usd_meshes.json" in hashes
     ) or ("usd_meshes.json" in expected and "usd_meshes.json" not in hashes):

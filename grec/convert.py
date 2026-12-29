@@ -174,6 +174,10 @@ def csg_solids(vertices, source_pose):
 def proxies(c, snap, mode, *, warnings=None, support_depth_mm=None, align_front=False):
     a, t = pose(c)
     shape = c["kind"]
+    if shape == "WorldBoundaryShape3D":
+        from .boundary import plane
+
+        return [plane(c)]
     if shape == "BoxShape3D":
         try:
             return [box(t, c["size"], a)]
@@ -300,6 +304,8 @@ def proxies(c, snap, mode, *, warnings=None, support_depth_mm=None, align_front=
 
 
 def bounds(g):
+    if g["kind"] == "plane":
+        return np.array([[-np.inf] * 3, [np.inf] * 3])
     r = Rotation.from_quat(np.roll(g["quat"], -1)).as_matrix()
     p = np.asarray(g["pos"])
     if g["kind"] == "hfield":
@@ -353,7 +359,23 @@ def convert(
     support_depth_mm=None,
     align_front=False,
     freeze_bodies=None,
+    repair_static=False,
+    whole_grid_control=False,
+    hollow_csg=False,
+    invisible_walls=None,
+    ignore_walls=(),
 ):
+    from .walls import select
+
+    if hollow_csg and not repair_static:
+        raise ValueError("CSG skin requires static recovery")
+    if repair_static and (
+        mode != "surface" or roi is not None or freeze_bodies or not align_front
+    ):
+        raise ValueError(
+            "Static recovery requires a full front-aligned surface selection"
+        )
+    recoveries = []
     if freeze_bodies is not None and freeze_bodies not in FREEZE_OPTIONS:
         raise ValueError("Unknown frozen body selection")
     frozen = FREEZE_OPTIONS.get(freeze_bodies, ())
@@ -370,6 +392,8 @@ def convert(
         raise ValueError("A positive finite support depth requires surface mode")
     if mode not in STATIC_MODES:
         raise ValueError("Unknown static collision mode")
+    snap, wall_info = select(snap, layer, invisible_walls, ignore_walls)
+    ignored = {w["path"] for w in wall_info["ignored"]}
     groups = []
     issues = []
     skip = Counter()
@@ -396,6 +420,10 @@ def convert(
             },
         }
         decisions.append(row)
+        if c["path"] in ignored:
+            row["status"] = "ignored_wall"
+            skip["ignored_wall"] += 1
+            continue
         selected = c["body"] == "StaticBody3D" or c["body"] in frozen
         if c["disabled"] or not selected or not (int(c["layer"]) & layer):
             reason = (
@@ -421,10 +449,65 @@ def convert(
                 support_depth_mm=support_depth_mm,
                 align_front=align_front,
             )
+            if repair_static:
+                from .enclosure import cause as shell_reason
+                from .enclosure import recover_surface
+
+                if (
+                    hollow_csg
+                    and c.get("original") == "CSGShape3D"
+                    and "box_size" in c
+                    and c.get("backface_collision") is False
+                    and len(pieces) == 1
+                    and pieces[0]["kind"] == "box"
+                    and min(pieces[0]["size"]) > 0.56
+                ):
+                    from .enclosure import box_skin
+
+                    pieces = box_skin(pieces[0])
+                    recoveries.append(
+                        dict(
+                            index=i,
+                            path=c["path"],
+                            cause="agent_sized_interior",
+                            method="hollow_csg",
+                            status="proposed",
+                            panels=len(pieces),
+                            depth_mm=20,
+                        )
+                    )
+                    reason = None
+                else:
+                    reason = shell_reason(c, pieces, notes)
+                if reason:
+                    replacement, trace = recover_surface(c, snap, support_depth_mm)
+                    recoveries.append(
+                        dict(index=i, path=c["path"], cause=reason, **trace)
+                    )
+                    if replacement:
+                        pieces = replacement
+                        notes.clear()
         except (ValueError, QhullError) as e:
-            issues.append([c["path"], str(e).splitlines()[0]])
-            row["status"] = "error"
-            continue
+            cause = str(e).splitlines()[0]
+            if repair_static:
+                from .repair import recover
+
+                pieces, trace = recover(c, snap, layer, whole=whole_grid_control)
+                if not pieces:
+                    from .enclosure import recover_surface
+
+                    if c["kind"] == "ConcavePolygonShape3D":
+                        attempt = trace
+                        pieces, trace = recover_surface(c, snap, support_depth_mm)
+                        trace["first_attempt"] = attempt
+                recoveries.append(dict(index=i, path=c["path"], cause=cause, **trace))
+                notes.clear()
+            else:
+                pieces = []
+            if not pieces:
+                issues.append([c["path"], cause])
+                row["status"] = "error"
+                continue
         if not pieces:
             issues.append([c["path"], "empty decomposition"])
             row["status"] = "error"
@@ -457,7 +540,7 @@ def convert(
             piece = note.pop("piece", 0)
             if piece in kept:
                 mesh_warnings.append(dict(path=c["path"], id=kept[piece], **note))
-    extra = {}
+    extra = {"recoveries": recoveries} if repair_static else {}
     if support_depth_mm in ("auto", "local"):
         from .backing import choose_backing
 
@@ -497,6 +580,7 @@ def convert(
         approximations=approximation_counts(groups, mode),
         mesh_warnings=mesh_warnings,
         collision_decisions=decisions,
+        invisible_walls=wall_info,
         extraction_warnings=snap.doc["warnings"],
         **extra,
     )
@@ -512,6 +596,7 @@ def write_mjcf(gs, file):
     ET.SubElement(root, "option", timestep="0.002", gravity="0 0 -9.81")
     assets = ET.SubElement(root, "asset")
     world = ET.SubElement(root, "worldbody")
+    shared_tiles = {}
     for g in gs:
         k = g["kind"]
         args = dict(
@@ -537,14 +622,15 @@ def write_mjcf(gs, file):
             )
             args["hfield"] = g["id"]
         elif k == "mesh":
-            ET.SubElement(
-                assets,
-                "mesh",
-                name=g["id"],
-                vertex=fmt(g["vertices"]),
-                face=fmt(g["faces"]),
-            )
-            args["mesh"] = g["id"]
+            vertex, face = fmt(g["vertices"]), fmt(g["faces"])
+            name = g["id"]
+            if g.get("approximation") == "bounded_grid":
+                name = shared_tiles.setdefault((vertex, face), name)
+            if name == g["id"]:
+                ET.SubElement(assets, "mesh", name=name, vertex=vertex, face=face)
+            args["mesh"] = name
+        elif k == "plane":
+            args["size"] = "0 0 0.1"
         elif k == "box":
             args["size"] = fmt(np.asarray(g["size"]) / 2.0)
         elif k == "sphere":
@@ -586,6 +672,11 @@ def write_usd(gs, file, *, usd_mesh="triangles"):
         if k == "box":
             obj = UsdGeom.Cube.Define(st, path)
             obj.CreateSizeAttr(1.0)
+        elif k == "plane":
+            obj = UsdGeom.Plane.Define(st, path)
+            obj.CreateAxisAttr("Z")
+            obj.CreateWidthAttr(2.0)
+            obj.CreateLengthAttr(2.0)
         elif k in ("mesh", "hfield"):
             if k == "hfield":
                 v, f = terrain.mesh(g)
@@ -659,6 +750,12 @@ def export(gs, out, report, *, usd_mesh=None, source_snapshot=None, source_meshe
     out = Path(out)
     out.mkdir(exist_ok=True, parents=True)
     sidecar = out / "usd_meshes.json"
+    wall_file = out / "ignored_walls.json"
+    ignored = report.get("invisible_walls", {}).get("ignored", [])
+    if wall_file.exists():
+        raise ValueError("Stale ignored_walls.json. Use a fresh destination.")
+    if ignored:
+        write_json(wall_file, ignored)
     if usd_mesh not in USD_SOURCE_MODES and (
         sidecar.exists() or source_meshes is not None
     ):
@@ -667,7 +764,9 @@ def export(gs, out, report, *, usd_mesh=None, source_snapshot=None, source_meshe
     if not gs:
         write_json(out / "report.json", report)
         hint = "Check enabled static bodies, --layer and --roi."
-        if not report.get("source_shapes") and not report.get("visual_nodes"):
+        if ignored:
+            hint += " Try --invisible-walls keep or inspect the missing ground."
+        elif not report.get("source_shapes") and not report.get("visual_nodes"):
             hint = (
                 "The captured tree has no geometry. For a trusted procedural level, "
                 "use --project with --frames after checking when it finishes generating."
@@ -708,7 +807,10 @@ def export(gs, out, report, *, usd_mesh=None, source_snapshot=None, source_meshe
 
 
 def main():
+    from .walls import add_options
+
     p = argparse.ArgumentParser()
+    add_options(p)
     p.add_argument("snapshot")
     p.add_argument("out")
     p.add_argument(
@@ -737,6 +839,8 @@ def main():
         support_depth_mm=args.support_depth_mm,
         align_front=args.align_front,
         freeze_bodies=args.freeze_bodies,
+        invisible_walls=args.invisible_walls,
+        ignore_walls=args.ignore_wall,
     )
     export(gs, args.out, report, usd_mesh=args.usd_mesh, source_snapshot=snap)
 
