@@ -20,6 +20,15 @@ Go2 walks **58.8 m** beside the canal. Isaac Sim computes the motion on a conver
 
 Go2 travels **61.64 m** around the courtyard and through both arcades. MuJoCo computes the motion on the recovered floor. Godot renders the original [Sponza scene](https://github.com/Calinou/godot-sponza).
 
+**Go2 · Where do the feet land? · 0:29.06** &nbsp; [1080p MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-stair-contact.mp4)
+
+<picture>
+  <source type="image/avif" srcset="media/go2-stair-contact.avif">
+  <img src="media/go2-stair-contact.webp" width="896" alt="Go2 climbs the same staircase on a single convex hull at left and separate treads at right. Yellow dots mark the supporting contacts.">
+</picture>
+
+All four runs reach the top. **Left**, one convex hull turns the [Godot staircase](https://github.com/snougo/Godot4-FPS-Controller/blob/749dad697406858eb826cdd9961f7a7fcd8b27cd/FPSController_Godot4/scene/map/playground.tscn) into a ramp. **Right**, each tread supports the feet separately. Yellow dots mark supporting contacts in MuJoCo (top) and Isaac Sim (bottom). At **0:16**, the close-up aligns the left front foot on step eight across runs.
+
 **Flowshot · A parked car and two storeys · 0:55.76** &nbsp; [1080p MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-flowshot.mp4)
 
 <picture>
@@ -38,7 +47,7 @@ Watch Go2 cross a [Flowshot](https://github.com/dizmerly/flowshot/tree/24be0c1ef
 
 The yellow line marks an invisible boundary in the [original Godot level](https://github.com/ComfyMitten/godot-3d-level-design-playground/blob/42463a073ae75dfc8f9361eb7d1e6920c1bcf82d/scenes/blockout_examples/example_blockout1.tscn#L695-L712). **Left** keeps the wall. **Right** ignores it. Go2 walks the same 5.76 m route in MuJoCo (top) and Isaac Sim (bottom). Godot replays the measured poses.
 
-All four previews loop. The same [pretrained policy](WALKING.md) controls all 12 joints. A separate controller follows a prescribed route using the simulated body pose. [Playback and sources](media/README.md)
+All five previews loop. The same [pretrained policy](WALKING.md) controls all 12 joints. A separate controller follows a prescribed route using the simulated body pose. [Playback and sources](media/README.md)
 
 **Ruochen Hou** · [Cite v0.1.0](CITATION.cff) · [中文指南](CONVERTER.zh.md) · [Experiment data](evidence/trials.csv)
 

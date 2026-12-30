@@ -1,11 +1,12 @@
 # Go2 walks and collision comparisons
 
-The [project page](../README.md) loops all four previews. Download an MP4 for full resolution. To loop at 1080p after cloning the repository, open [walks.html](walks.html) locally and choose a scene. Keep the MP4s beside the player. You can pause, seek, step one frame at a time or watch a footfall in slow motion.
+The [project page](../README.md) loops all five previews. Download an MP4 for full resolution. To loop at 1080p after cloning the repository, open [walks.html](walks.html) locally and choose a scene. Keep the MP4s beside the player. You can pause, seek, step one frame at a time or watch a footfall in slow motion.
 
 | Scene | Physics | Rendering | Duration | Frames / fps |
 |---|---|---|---:|---:|
 | [CDMX Eagle · MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-cdmx.mp4) | Isaac Sim 5.1, CPU PhysX | Original WebGPU scene | 79.34 s | 3,967 / 50 |
 | [Sponza · MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-sponza-symmetry.mp4) | MuJoCo 3.9 | Godot 4.7 | 99.52 s | 4,976 / 50 |
+| [Stair contacts · MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-stair-contact.mp4) | MuJoCo 3.9 and Isaac Sim 5.1, CPU PhysX | Godot 4.7 | 29.06 s | 1,453 / 50 |
 | [Flowshot · MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-flowshot.mp4) | MuJoCo 3.9 and Isaac Sim 5.1, CPU PhysX | Godot 4.7 | 55.76 s | 1,394 / 25 |
 | [Invisible wall · MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-invisible-walls.mp4) | MuJoCo 3.9 and Isaac Sim 5.1, CPU PhysX | Godot 4.7 | 12.22 s | 611 / 50 |
 
@@ -15,6 +16,8 @@ The two walks and the four panels of the comparison use seed 1701, the [Go2 mode
 - **Sponza.** The robot travels 61.64 m through [Calinou’s Godot version of Crytek Sponza](https://github.com/Calinou/godot-sponza/tree/96dd6b85ef743d4309804858b1c241bdb4412565). The run uses the same prescribed curve and camera rail as the archived tour below, with a new trajectory and controller. [Ten runs](../evidence/sponza-symmetry.csv) · [Reproduction instructions](../WALKING.md#re-run-the-long-sponza-course).
 
 - **Invisible wall.** The [Blockout level by Cole Szeszulski](https://github.com/ComfyMitten/godot-3d-level-design-playground/blob/42463a073ae75dfc8f9361eb7d1e6920c1bcf82d/scenes/blockout_examples/example_blockout1.tscn#L695-L712) has four world boundaries. The yellow guide marks the one across this route. Each simulator runs Go2 with boundaries kept (left) and ignored (right). Godot replays the recorded poses. The right panels hold at arrival, 9.60 s in MuJoCo and 8.80 s in Isaac Sim. The left panels show the first 9.80 s of runs that timed out at 17.36 s. The closing card summarizes three starts per setting and engine. [Try the options on the included yard](../README.md#choose-which-invisible-walls-to-keep).
+
+**[Stair contacts](https://github.com/snougo/Godot4-FPS-Controller/blob/749dad697406858eb826cdd9961f7a7fcd8b27cd/FPSController_Godot4/scene/map/playground.tscn)** · Go2 climbs ten steps in four independent simulations. The first part uses a common clock. At 0:16 the video switches to one-eighth speed, aligned by the stance of the left front foot. At 0:20 the labels show the distance from each reported contact to the original stair surface. Godot renders all four views. On-screen labels are in Chinese.
 
 **[Flowshot](https://github.com/dizmerly/flowshot/tree/24be0c1ef61d5580f7197e0734d69a3d1d4aeccd)** · The car is translucent during the pass-through so you can follow Go2. The townhouse runs start separately on the second floor (0:24) and third floor (0:40). The first poses play slowly to show the robot being pushed out of the solid hull. Each panel holds its final pose when its run ends. The Godot panel checks the robot’s collision shapes along recorded MuJoCo poses, stopping at the first obstacle. The two rows below replay independent physics runs in a shared cutaway view. On-screen labels are in Chinese.
 

@@ -41,6 +41,7 @@
   <nav aria-label="Choose a walk">
     <button type="button" data-film="cdmx" aria-pressed="true">CDMX Eagle</button>
     <button type="button" data-film="sponza" aria-pressed="false">Sponza</button>
+    <button type="button" data-film="stairs" aria-pressed="false">Stair contacts</button>
     <button type="button" data-film="flowshot" aria-pressed="false">Flowshot</button>
     <button type="button" data-film="walls" aria-pressed="false">Invisible walls</button>
   </nav>
@@ -74,6 +75,7 @@
   Recorded using the same pretrained Go2 policy.
   Open an MP4 directly for the <a href="go2-cdmx.mp4">canal</a>,
   <a href="go2-sponza-symmetry.mp4">courtyard</a>,
+  <a href="go2-stair-contact.mp4">stairs</a>,
   <a href="go2-flowshot.mp4">car and townhouse</a> or
   <a href="go2-invisible-walls.mp4">invisible wall comparison</a>.
 </footer>
@@ -91,6 +93,12 @@ const films = {
     backend: "MuJoCo 3.9 / Godot 4.7", facts: "61.64 m travelled · 1:39.52",
     cue: "Courtyard turn", sample: 3761,
     caption: "Go2 turns around the pillars, crosses both arcades and returns along the centre aisle. The steering controller follows a prescribed curve using the simulated body pose."
+  },
+  stairs: {
+    file: "go2-stair-contact.mp4", name: "Where do the feet land?", fps: 50, frames: 1453,
+    backend: "MuJoCo 3.9 and Isaac Sim 5.1 / Godot replay", facts: "10 steps · 0:29.06",
+    cue: "Step eight", sample: 1050,
+    caption: "Compare the ramp formed by a single convex hull (left) with separate treads (right). The yellow dots mark supporting contacts. The slow-motion panels align by foot contact, so their simulation clocks differ."
   },
   flowshot: {
     file: "go2-flowshot.mp4", name: "A parked car and two storeys", fps: 25, frames: 1394,

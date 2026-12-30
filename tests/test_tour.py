@@ -110,6 +110,7 @@ def test_archived_avif_repeats_the_whole_tour():
 FILMS = (
     ("go2-cdmx", 3967, 50),
     ("go2-sponza-symmetry", 4976, 50),
+    ("go2-stair-contact", 1453, 50),
     ("go2-flowshot", 1394, 25),
     ("go2-invisible-walls", 611, 50),
 )
