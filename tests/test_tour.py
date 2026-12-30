@@ -107,7 +107,12 @@ def test_archived_avif_repeats_the_whole_tour():
 
 # The 50 Hz canal run has an odd number of frames. Preserve its last
 # 20 ms instead of rounding the take to an integer number of 40 ms samples.
-FILMS = (("go2-cdmx", 3967), ("go2-sponza-symmetry", 4976), ("go2-invisible-walls", 611))
+FILMS = (
+    ("go2-cdmx", 3967, 50),
+    ("go2-sponza-symmetry", 4976, 50),
+    ("go2-flowshot", 1394, 25),
+    ("go2-invisible-walls", 611, 50),
+)
 
 
 @pytest.mark.parametrize("guide", ["README.md", "CONVERTER.zh.md"])
@@ -115,7 +120,7 @@ def test_guides_lead_with_the_walks_and_wall_comparison(guide):
     intro = (ROOT / guide).read_text(encoding="utf-8").split("\n## ", 1)[0]
     assert intro.count("<picture>") == len(FILMS)
     panels = intro.split("<picture>")[1:]
-    for panel, (key, _) in zip(panels, FILMS, strict=True):
+    for panel, (key, _, _) in zip(panels, FILMS, strict=True):
         picture = panel.split("</picture>", 1)[0]
         assert f'type="image/avif" srcset="media/{key}.avif"' in picture
         assert f'<img src="media/{key}.webp"' in picture
@@ -124,15 +129,16 @@ def test_guides_lead_with_the_walks_and_wall_comparison(guide):
     assert "go2-sponza-tour.mp4" not in intro
 
 
-@pytest.mark.parametrize("key,count", FILMS)
-def test_animated_previews_keep_the_complete_loop(key, count):
-    for ext, stride in (("avif", 2), ("webp", 4)):
+@pytest.mark.parametrize("key,count,fps", FILMS)
+def test_animated_previews_keep_the_complete_loop(key, count, fps):
+    frame_ms = 1000 // fps
+    for ext, stride in (("avif", fps // 25), ("webp", 2 * fps // 25)):
         path = ROOT / "media" / f"{key}.{ext}"
         with Image.open(path) as im:
             assert im.n_frames == (count + stride - 1) // stride
             assert im.width * 9 == im.height * 16
             im.load()
-            assert im.info["duration"] == 20 * stride
+            assert im.info["duration"] == frame_ms * stride
             if ext == "webp":
                 assert im.info["loop"] == 0
         if ext == "webp":
@@ -146,7 +152,7 @@ def test_animated_previews_keep_the_complete_loop(key, count):
                     delay.append(int.from_bytes(b[pos + 20 : pos + 23], "little"))
                 pos += 8 + size + size % 2
             assert delay == [
-                min(stride, count - i) * 20 for i in range(0, count, stride)
+                min(stride, count - i) * frame_ms for i in range(0, count, stride)
             ]
         else:
             with path.open("rb") as stream:
@@ -164,4 +170,4 @@ def test_animated_previews_keep_the_complete_loop(key, count):
             assert b[mdhd + 4] == 0
             rate = int.from_bytes(b[mdhd + 16 : mdhd + 20], "big")
             ticks = int.from_bytes(b[mdhd + 20 : mdhd + 24], "big")
-            assert rate > 0 and ticks * 50 == count * rate
+            assert rate > 0 and ticks * fps == count * rate

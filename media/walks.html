@@ -41,6 +41,7 @@
   <nav aria-label="Choose a walk">
     <button type="button" data-film="cdmx" aria-pressed="true">CDMX Eagle</button>
     <button type="button" data-film="sponza" aria-pressed="false">Sponza</button>
+    <button type="button" data-film="flowshot" aria-pressed="false">Flowshot</button>
     <button type="button" data-film="walls" aria-pressed="false">Invisible walls</button>
   </nav>
 </header>
@@ -70,28 +71,35 @@
   <p id="caption"></p>
 </main>
 <footer>
-  Recorded at 50 fps using the same pretrained Go2 policy.
+  Recorded using the same pretrained Go2 policy.
   Open an MP4 directly for the <a href="go2-cdmx.mp4">canal</a>,
-  <a href="go2-sponza-symmetry.mp4">courtyard</a> or
+  <a href="go2-sponza-symmetry.mp4">courtyard</a>,
+  <a href="go2-flowshot.mp4">car and townhouse</a> or
   <a href="go2-invisible-walls.mp4">invisible wall comparison</a>.
 </footer>
 <script>
 "use strict";
 const films = {
   cdmx: {
-    file: "go2-cdmx.mp4", name: "Along the canal", frames: 3967,
+    file: "go2-cdmx.mp4", name: "Along the canal", fps: 50, frames: 3967,
     backend: "Isaac Sim 5.1 · CPU PhysX / WebGPU", facts: "58.8 m route · 1:19.34",
     cue: "Side view", sample: 1019,
     caption: "The original CDMX Eagle renderer follows the robot along a 58.8 m section of paving. Select Side view and step through the alternating diagonal contacts."
   },
   sponza: {
-    file: "go2-sponza-symmetry.mp4", name: "Through the arcades", frames: 4976,
+    file: "go2-sponza-symmetry.mp4", name: "Through the arcades", fps: 50, frames: 4976,
     backend: "MuJoCo 3.9 / Godot 4.7", facts: "61.64 m travelled · 1:39.52",
     cue: "Courtyard turn", sample: 3761,
     caption: "Go2 turns around the pillars, crosses both arcades and returns along the centre aisle. The steering controller follows a prescribed curve using the simulated body pose."
   },
+  flowshot: {
+    file: "go2-flowshot.mp4", name: "A parked car and two storeys", fps: 25, frames: 1394,
+    backend: "MuJoCo 3.9 and Isaac Sim 5.1 / Godot replay", facts: "25 fps · 0:55.76",
+    cue: "At the car", sample: 236,
+    caption: "Compare the original export (left) with the corrected one (right). Godot checks recorded poses at the top right. MuJoCo and Isaac Sim run independently below. The townhouse trials start at 0:24 and 0:40."
+  },
   walls: {
-    file: "go2-invisible-walls.mp4", name: "Keep or ignore the wall", frames: 611,
+    file: "go2-invisible-walls.mp4", name: "Keep or ignore the wall", fps: 50, frames: 611,
     backend: "MuJoCo 3.9 and Isaac Sim 5.1 / Godot replay", facts: "5.76 m route · 0:12.22",
     cue: "At the boundary", sample: 260,
     caption: "Compare the left column (keep) with the right (ignore). The yellow line marks the invisible wall. MuJoCo is on top and Isaac Sim is below. The robots on the right reach the goal. Each finished run holds its final pose."
@@ -102,8 +110,8 @@ const video = el("walk");
 const buttons = document.querySelectorAll("[data-film]");
 let film;
 function showTime() {
-  const current = Math.min(film.frames - 1, Math.floor(video.currentTime * 50 + 0.00001));
-  el("clock").textContent = (current / 50).toFixed(2) + " s  ·  Frame " + (current + 1) + " / " + film.frames;
+  const current = Math.min(film.frames - 1, Math.floor(video.currentTime * film.fps + 0.00001));
+  el("clock").textContent = (current / film.fps).toFixed(2) + " s  ·  Frame " + (current + 1) + " / " + film.frames;
 }
 function choose() {
   const selected = location.hash.slice(1);
@@ -125,12 +133,12 @@ function choose() {
 function seek(frame) {
   if (video.readyState < 1) return;
   video.pause();
-  video.currentTime = (Math.max(0, Math.min(film.frames-1, frame)) + .01) / 50;
+  video.currentTime = (Math.max(0, Math.min(film.frames-1, frame)) + .01) / film.fps;
   showTime();
 }
 for (const button of buttons) button.onclick = () => { location.hash = button.dataset.film; };
-el("previous").onclick = () => seek(Math.floor(video.currentTime * 50 + .00001) - 1);
-el("next").onclick = () => seek(Math.floor(video.currentTime * 50 + .00001) + 1);
+el("previous").onclick = () => seek(Math.floor(video.currentTime * film.fps + .00001) - 1);
+el("next").onclick = () => seek(Math.floor(video.currentTime * film.fps + .00001) + 1);
 el("cue").onclick = () => seek(film.sample);
 el("speed").onchange = event => { video.defaultPlaybackRate = video.playbackRate = Number(event.target.value); };
 el("loop").onchange = event => { video.loop = event.target.checked; };

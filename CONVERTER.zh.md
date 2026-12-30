@@ -20,6 +20,15 @@ Go2 沿运河走过 **58.8 米**。Isaac Sim 在转换后的街区计算机器�
 
 Go2 绕过石柱，穿过两侧拱廊后返回中庭，全程 **61.64 米**。MuJoCo 在转换后的单层场景中计算接触，Godot 在原始 [Sponza 场景](https://github.com/Calinou/godot-sponza) 中回放机器人运动。
 
+**Flowshot · 桥下汽车与多层住宅 · 55.76 秒** &nbsp; [1080p MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-flowshot.mp4)
+
+<picture>
+  <source type="image/avif" srcset="media/go2-flowshot.avif">
+  <img src="media/go2-flowshot.webp" width="896" alt="Go2 在错误导出中穿过汽车，修复后在车前受阻。第二段展示住宅二楼和三楼。">
+</picture>
+
+在 [Flowshot](https://github.com/dizmerly/flowshot/tree/24be0c1ef61d5580f7197e0734d69a3d1d4aeccd) 中，**左列**漏掉了汽车的碰撞层，**右列**保留了玩家会碰到的物体。**0:24** 起，单个凸包填满室内，分块后 Go2 能在二楼和三楼分别走完 6 米。右上角是 Godot 逐帧碰撞查询。下方两行是 MuJoCo 和 Isaac Sim 各自的动力学仿真，统一用 Godot 渲染。
+
 **Blockout · 保留或忽略空气墙 · 12.22 秒**　[下载 1080p MP4](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/raw/refs/heads/main/media/go2-invisible-walls.mp4) · [试用空气墙开关](#选择是否保留空气墙)
 
 <picture>
@@ -29,7 +38,7 @@ Go2 绕过石柱，穿过两侧拱廊后返回中庭，全程 **61.64 米**。Mu
 
 黄虚线标出[原关卡](https://github.com/ComfyMitten/godot-3d-level-design-playground/blob/42463a073ae75dfc8f9361eb7d1e6920c1bcf82d/scenes/blockout_examples/example_blockout1.tscn#L695-L712)中看不见的世界边界。左列保留空气墙，右列忽略空气墙。MuJoCo 和 Isaac Sim 分别在同一条 5.76 米路线上运行 Go2，Godot 同步回放实测姿态。
 
-三段预览均循环播放。第三方强化学习策略 `symmetry_v1_77k` 控制十二个关节，外层控制器按仿真位姿跟踪预设路线。[步态复核](WALKING.md) · [播放方法与来源](media/README.md)
+四段预览均循环播放。第三方强化学习策略 `symmetry_v1_77k` 控制十二个关节，外层控制器按仿真位姿跟踪预设路线。[步态复核](WALKING.md) · [播放方法与来源](media/README.md)
 
 [v0.1.0](https://github.com/hruochenUCLA2021/game-to-robotics-environment-converter/tree/v0.1.0) 包含转换器、标尺工程、数值测试、启动脚本与地板实验摘要，不附带第三方地图、Godot 可执行文件、Isaac Sim、机器人资产、策略权重或原关卡完整轨迹。使用 Linux x86-64、Python 3.12 与 Godot 4.7 stable 验证过随包的标尺。建议使用隔离的 Python 环境。被导入的工程可能执行插件和脚本，请只处理可信副本。
 
